@@ -22,7 +22,8 @@ const C = {
   white: 0xffffff,
   accent: 0x3fc1e8,
   divider: 0x1d262b,
-  nowBand: 0x15191c,
+  nowBand: 0x1f4656, // current-hour column: clearly lighter than the black background
+  footer: 0xb8c4cc, // daylight hours and "updated": must stay readable
   tideLine: 0x5fb8dc,
   tideFill: 0x0b2532,
   tideDot: 0x7fd3f5,
@@ -133,7 +134,7 @@ Page(
         .then((res) => {
           if (!res || !res.ok) {
             logger.log("forecast error", res && res.error);
-            this.failed("No data from phone");
+            this.failed("No data from phone", (res && res.error) || "empty answer");
             return;
           }
           const data = res.data;
@@ -153,15 +154,15 @@ Page(
             setTimeout(() => this.loadForecast(attempt + 1), 1500);
             return;
           }
-          this.failed("Phone not reachable");
+          this.failed("Phone not reachable", e && e.message ? e.message : String(e || ""));
         });
     },
 
-    // Keep showing cached data when a refresh fails; say so in the status line.
-    failed(msg) {
+    // Keep showing cached data when a refresh fails; the status line says why.
+    failed(msg, detail) {
       const d = this.state.data;
-      if (d) this.render(d, `${msg} - data of ${d.updated}`);
-      else this.message(msg);
+      if (d) this.render(d, `${msg}: ${String(detail || "").slice(0, 40)}`);
+      else this.message(msg, detail);
     },
 
     // One fix per app launch: update the cache, refetch if we moved, then stop GPS.
@@ -255,8 +256,7 @@ Page(
     },
 
     // "1.3" + small "m", centred on cx as one group. Returns the group's left edge.
-    valueWithUnit(cx, baseline, value, unit, size, color, extraLeft = 0) {
-      const unitSize = 22;
+    valueWithUnit(cx, baseline, value, unit, size, color, extraLeft = 0, unitSize = 22) {
       const vw = textWidth(value, size);
       const uw = textWidth(unit, unitSize);
       const total = extraLeft + vw + 3 + uw;
@@ -267,10 +267,24 @@ Page(
       return groupLeft;
     },
 
-    message(msg) {
+    message(msg, detail) {
       this.clear();
       setScrollMode({ mode: SCROLL_MODE_SWIPER, options: { height: SCREEN, count: 1 } });
-      this.text(240, 250, msg, 28, C.muted, "center", 400);
+      this.text(240, 220, msg, 28, C.muted, "center", 400);
+      if (detail) {
+        this.add(hmUI.widget.TEXT, {
+          x: 70,
+          y: 240,
+          w: 340,
+          h: 150,
+          text: String(detail).slice(0, 140),
+          text_size: 18,
+          color: C.dim,
+          align_h: hmUI.align.CENTER_H,
+          align_v: hmUI.align.TOP,
+          text_style: hmUI.text_style.WRAP,
+        });
+      }
     },
 
     // ---------- the chart screen ----------
@@ -310,9 +324,9 @@ Page(
       this.add(hmUI.widget.FILL_RECT, { x: 239, y: oy + 90, w: 2, h: 78, color: C.divider });
 
       this.text(322, oy + 100, `${hero.label} WIND`, 13, C.muted, "center", 170);
-      const left = this.valueWithUnit(
-        326, oy + 142, hero.wind, "kn", hero.wind.length > 2 ? 38 : 50, C.white, 38
-      );
+      // km/h: ranges like "26-41" need a smaller size to fit next to the arrow and unit.
+      const windSize = hero.wind.length > 3 ? 32 : hero.wind.length > 2 ? 40 : 50;
+      const left = this.valueWithUnit(326, oy + 142, hero.wind, "km/h", windSize, C.white, 38, 18);
       this.arrow(left + 15, oy + 126, hero.from, hero.cls, 32);
       this.text(
         322, oy + 166, `${CLASS_WORD[hero.cls]}  g${hero.gust}`, 19, C.cls[hero.cls], "center", 220
@@ -349,7 +363,7 @@ Page(
       // hour axis
       for (let k = 0; k < n; k++) {
         const hh = (day.h[k] < 10 ? "0" : "") + day.h[k];
-        this.text(cx(k), oy + BASE + 21, hh, small ? 14 : 15, k === day.nowCol ? C.white : C.muted, "center", 40);
+        this.text(cx(k), oy + BASE + 21, hh, small ? 14 : 15, k === day.nowCol ? C.accent : C.muted, "center", 40);
       }
 
       // wind row
@@ -359,17 +373,17 @@ Page(
       }
 
       // sunrise - sunset
-      const sw = textWidth(day.sun, 14);
-      const sx = 240 - (sw + 24) / 2;
+      const sw = textWidth(day.sun, 16);
+      const sx = 240 - (sw + 26) / 2;
       this.add(hmUI.widget.IMG, { x: Math.round(sx), y: oy + 410, src: "sun.png" });
-      this.text(sx + 24, oy + 424, day.sun, 14, C.dim, "left", sw + 10);
+      this.text(sx + 26, oy + 426, day.sun, 16, C.footer, "left", sw + 10);
 
-      // day dots
+      // day dots: a vertical column on the right edge, because days change with an up/down swipe
       const days = data.days.length;
       for (let d = 0; d < days; d++) {
         this.add(hmUI.widget.CIRCLE, {
-          center_x: 240 - ((days - 1) * 14) / 2 + d * 14,
-          center_y: oy + 442,
+          center_x: 458,
+          center_y: oy + 240 - ((days - 1) * 16) / 2 + d * 16,
           radius: 4,
           color: d === index ? C.accent : C.dotOff,
         });
@@ -377,7 +391,7 @@ Page(
 
       // status (first page only): last update or a refresh problem
       if (index === 0) {
-        this.text(240, oy + 466, status || `UPDATED ${data.updated}`, 12, C.dim, "center", 240);
+        this.text(240, oy + 452, status || `UPDATED ${data.updated}`, 14, C.footer, "center", 240);
       }
     },
 

@@ -49,7 +49,13 @@ optional 7th value to override the beach facing by hand. Countries: NL, BE, FR, 
 ```bash
 node tools/spots/build.mjs --reverse   # check every spot, compute facing, write shared/spots.js
 node tools/spots/test.mjs              # catalogue and nearest-spot checks
+node tools/e2e-phone.mjs               # phone side end to end against live Open-Meteo
 ```
+
+`tools/e2e-phone.mjs` runs the phone side (`app-side/service.js`) with a fetch that behaves
+like the real Zepp phone app (it re-encodes URLs and returns the body as text), for every
+catalogue spot and the spot-list scenarios, and checks the payload the watch receives. Run it
+before every `npm run preview`: the simulator cannot catch phone-only behaviour.
 
 `build.mjs` samples a ring of points around each spot with the Open-Meteo elevation API
 (open water is exactly 0 m). From that it computes the **facing**, the bearing from the beach to
@@ -100,9 +106,17 @@ npm run preview   # QR code to sideload onto the real watch (needs `zeus login` 
   the simulator when it did; the page now stops it in a `setTimeout`.
 - Open-Meteo rate limits (600 calls a minute) are shared by everything on this machine, including
   `tools/spots/build.mjs`. While it runs, the app's forecast calls can fail with a rate-limit error.
+- The Zepp phone app percent-encodes request URLs again, so the side service sends query
+  parameters unencoded (`,` stays `,`). Encoded commas arrived as `%252C` and Open-Meteo
+  answered "Cannot initialize SurfacePressureAndHeightVariable". The simulator does not
+  double-encode, so this only failed on a real phone.
 - `swipeToIndex({ index })` is 0-based, `getSwiperIndex()` is 1-based.
-- The simulator cannot show the settings page, and the side service's `settings.settingsStorage`
-  is not reachable over CDP. Test the page on the phone with `npm run preview`.
+- The settings page runs in the simulator: select the app under Apps, then press **Settings**
+  in the top bar. It opens an "app-settings" window whose storage is shared with the side
+  service, so the whole chain (settings page -> phone service -> watch) can be tested locally.
+- On that page `build()` only re-runs when settings storage changes, so anything shown on
+  screen (form drafts, messages) lives in storage. The multi-select `Select` does not show
+  saved values as checked (picking replaced the list), so adding uses a single-select.
 - Timers (`setTimeout`) can run much later than asked in the simulator (a 4 s timeout fired
   after 97 s), so don't judge timing there.
 - Two quick edits can trigger two rebuilds of which only the first relaunches the app.

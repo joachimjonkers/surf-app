@@ -36,14 +36,14 @@ Pluggable spot provider:
 - **(decided)** Shown per hour: wave height, wave period, wind speed + direction.
 - **(decided)** Tide: high and low water times marked on the timeline. This is the important one.
 - **(decided)** Wind coloured by how it hits the beach: **green offshore, amber cross-shore, red onshore** (wind direction vs spot facing; proposed bands: offshore within ±45° of straight offshore, onshore within ±45° of straight onshore, cross in between).
-- **(proposed)** Units: metres, seconds, knots, 24h clock. Not configurable in v0.2.
+- **(decided 2026-12-15)** Units: metres, seconds, **km/h** (changed from knots), 24h clock. Not configurable.
 
 ### Data sources
 
 | Data | Source | Note |
 |---|---|---|
 | Waves (height, period, direction) | Open-Meteo Marine, hourly | Already in v0.1. |
-| Wind (speed, gusts, direction) | Open-Meteo Forecast, hourly, `wind_speed_unit=kn` | Already in v0.1. |
+| Wind (speed, gusts, direction) | Open-Meteo Forecast, hourly, `wind_speed_unit=kmh` | km/h since 2026-12-15. |
 | Sunrise / sunset | Open-Meteo Forecast `daily` | Verified: Scheveningen 08:45–16:30 on 2026-12-15. |
 | Tide | Open-Meteo Marine `sea_level_height_msl`, hourly | Verified: clean semi-diurnal curve, ~2 m range at Scheveningen. H/L found as local extremes, refined to ~10 min with a parabolic fit. Open-Meteo warns tide accuracy near coasts is limited, so **validate against Rijkswaterstaat tide tables** before trusting it. Use SurfMap tides instead if we get a key. |
 
@@ -59,7 +59,7 @@ Round 480×480 AMOLED, black background. One day per screen:
    │ H 06:12  L 12:20  H 18:30 │     H/L markers on the curve + times
    │  ▆  ▇  █  ▇  ▆  ▅  ▅  ▄   │     wave bars per hour (height = m, colour = period)
    │  ↙  ↙  ←  ←  ↖  ↖  ↑  ↑   │     wind arrows rotated to direction, coloured off/cross/on
-   │ 15 18 22 24 20 17 14 12   │     wind kn
+   │ 15 18 22 24 20 17 14 12   │     wind km/h
    │ 09 10 11 12 13 14 15 16   │     hour axis; current hour highlighted
    └──────────────────────────┘
             Tue  ● ○ ○               day + page dots
@@ -68,6 +68,10 @@ Round 480×480 AMOLED, black background. One day per screen:
 - **(built)** Up to 10 daylight hours at 1 h per column; longer days switch to 2-hour columns (max 8), so the screen never scrolls sideways.
 - **(proposed)** Wave bar colour encodes period (short/choppy = pale, long groundswell = deep accent), so the chart says "size and quality" without extra text.
 - **(proposed)** Icons are drawn as SVG and exported to PNG in the build (arrow, tide H/L markers, wave, wind). They stay crisp at tiny sizes and are easy to recolour. The OpenAI key is only needed if we want a generated app icon / launcher art.
+
+Built tweaks (2026-12-15): the current-hour column is a clearly lighter band with the hour in
+accent blue; daylight hours and "UPDATED" use a light grey (0xb8c4cc) at 16/14 px; the day
+indicator is a vertical column of dots on the right edge, matching the up/down swipe.
 
 ### Navigation (proposed)
 

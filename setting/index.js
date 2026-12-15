@@ -1,19 +1,24 @@
-// Settings App: the page for this app inside the Zepp phone app.
-// Lets you pick your spots from the built-in catalogue and add your own.
-// Stored in settingsStorage (read by the side service, see shared/spotlist.js).
+// Settings App: Tideline's page inside the Zepp phone app.
+// Pick spots from the built-in catalogue and add your own; stored in settingsStorage
+// (read by the side service, see shared/spotlist.js).
+//
+// Notes from testing in the simulator (2026-12-15):
+// - build() only re-runs when settingsStorage changes, so anything that must show on screen
+//   (draft form values, messages) is kept in storage, not in this.state.
+// - The multi-select Select does not show already-saved values as checked, so picking from it
+//   replaced the saved list. Adding is therefore a single-select that appends; removing is
+//   done with the Remove buttons in the list.
 import { SPOTS } from "../shared/spots";
 import { SAVED_KEY, CUSTOM_KEY, parseList, validCustom } from "../shared/spotlist";
 
 const COUNTRY = { NL: "Netherlands", BE: "Belgium", FR: "France", ES: "Spain", PT: "Portugal", MA: "Morocco" };
 const MSG_KEY = "settingsMessage";
+const DRAFT = { name: "draftName", lat: "draftLat", lon: "draftLon", facing: "draftFacing" };
 
-const ACCENT = "#3fc1e8";
-const MUTED = "#8a9aa5";
+const ACCENT = "#0e9aa7";
+const MUTED = "#7a8790";
+const H = { fontSize: "16px", fontWeight: "bold", margin: "22px 0 6px", display: "block" };
 
-const spotOptions = SPOTS.map((s) => ({
-  name: `${COUNTRY[s.country] || s.country} · ${s.region} · ${s.name}`,
-  value: s.id,
-}));
 const byId = {};
 for (const s of SPOTS) byId[s.id] = s;
 
@@ -23,105 +28,133 @@ function num(v) {
 }
 
 AppSettingsPage({
-  state: {
-    form: { name: "", lat: "", lon: "", facing: "" },
-  },
-
   build(props) {
     const storage = props.settingsStorage;
     const saved = parseList(storage.getItem(SAVED_KEY)).filter((id) => byId[id]);
     const customs = parseList(storage.getItem(CUSTOM_KEY)).filter(validCustom);
     const message = storage.getItem(MSG_KEY) || "";
+    const draft = {};
+    for (const k of Object.keys(DRAFT)) draft[k] = storage.getItem(DRAFT[k]) || "";
 
     const setSaved = (ids) => storage.setItem(SAVED_KEY, JSON.stringify(ids));
     const setCustoms = (list) => storage.setItem(CUSTOM_KEY, JSON.stringify(list));
-    const say = (msg) => storage.setItem(MSG_KEY, `${msg} (${new Date().toLocaleTimeString()})`);
+    const say = (msg) => storage.setItem(MSG_KEY, msg);
 
-    const form = this.state.form;
+    const addCatalogue = (id) => {
+      if (!id || !byId[id]) return;
+      if (saved.includes(id)) return say(`${byId[id].name} is already in your spots.`);
+      setSaved([...saved, id]);
+      say(`Added ${byId[id].name}.`);
+    };
+
     const addCustom = () => {
       const spot = {
         id: `custom-${Date.now()}`,
-        name: String(form.name || "").trim(),
-        lat: num(form.lat),
-        lon: num(form.lon),
-        facing: Math.round(((num(form.facing) % 360) + 360) % 360),
+        name: draft.name.trim(),
+        lat: num(draft.lat),
+        lon: num(draft.lon),
+        facing: Math.round(((num(draft.facing) % 360) + 360) % 360),
       };
       if (!validCustom(spot)) {
-        say("Could not add: fill in a name, latitude (-90..90), longitude (-180..180) and the direction the beach faces (0-359).");
+        say("Could not add: fill in a name, latitude (-90 to 90), longitude (-180 to 180) and the direction the beach faces (0-359).");
         return;
       }
-      this.state.form = { name: "", lat: "", lon: "", facing: "" };
       setCustoms([...customs, spot]);
-      say(`Added ${spot.name}`);
+      for (const k of Object.values(DRAFT)) storage.removeItem(k);
+      say(`Added ${spot.name}.`);
     };
 
-    const row = (label, sub, onRemove) =>
+    const row = (title, sub, onRemove) =>
       View(
-        { style: { display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: "6px 0" } },
+        {
+          style: {
+            display: "flex", flexDirection: "row", alignItems: "center",
+            justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #e4e8ea",
+          },
+        },
         [
-          View({ style: { flex: 1 } }, [
-            Text({ bold: true }, label),
-            Text({ style: { fontSize: "12px", color: MUTED } }, sub),
+          View({ style: { display: "flex", flexDirection: "column", flex: 1, paddingRight: "8px" } }, [
+            Text({ bold: true, style: { display: "block", fontSize: "15px" } }, title),
+            Text({ style: { display: "block", fontSize: "12px", color: MUTED } }, sub),
           ]),
-          Button({ label: "Remove", color: "secondary", style: { fontSize: "12px", borderRadius: "16px" }, onClick: onRemove }),
+          Button({
+            label: "Remove",
+            style: { fontSize: "12px", borderRadius: "14px", padding: "2px 12px", background: "#e9eef0", color: "#3a4a52" },
+            onClick: onRemove,
+          }),
         ]
       );
 
     const ownRows = [
       ...saved.map((id) => {
         const s = byId[id];
-        return row(s.name, `${COUNTRY[s.country]} · ${s.region}`, () => setSaved(saved.filter((x) => x !== id)));
+        return row(s.name, `${COUNTRY[s.country]} · ${s.region}`, () => {
+          setSaved(saved.filter((x) => x !== id));
+          say(`Removed ${s.name}.`);
+        });
       }),
       ...customs.map((s) =>
-        row(s.name, `Own spot · ${s.lat.toFixed(4)}, ${s.lon.toFixed(4)} · faces ${s.facing}°`, () =>
-          setCustoms(customs.filter((x) => x.id !== s.id))
-        )
+        row(s.name, `Own spot · ${s.lat.toFixed(4)}, ${s.lon.toFixed(4)} · faces ${s.facing}°`, () => {
+          setCustoms(customs.filter((x) => x.id !== s.id));
+          say(`Removed ${s.name}.`);
+        })
       ),
     ];
 
-    return View({ style: { padding: "12px 16px" } }, [
-      Text({ bold: true, style: { fontSize: "20px", color: ACCENT, marginBottom: "4px" } }, "Tideline: surf spots"),
+    const options = SPOTS.filter((s) => !saved.includes(s.id)).map((s) => ({
+      name: `${s.name} (${COUNTRY[s.country] || s.country}, ${s.region})`,
+      value: s.id,
+    }));
+
+    const input = (key, label, placeholder) =>
+      TextInput({
+        label,
+        placeholder,
+        value: draft[key],
+        subStyle: { color: "#1b2a33" },
+        onChange: (v) => storage.setItem(DRAFT[key], String(v)),
+      });
+
+    return View({ style: { padding: "14px 18px 28px" } }, [
+      Text({ bold: true, style: { display: "block", fontSize: "22px", color: ACCENT } }, "Tideline"),
       Text(
-        { paragraph: true, style: { fontSize: "13px", color: MUTED } },
-        "The watch always opens on the spot nearest to you. Press the up/down buttons (or tap the spot name) to switch to your own spots below, ordered by distance."
+        { paragraph: true, style: { display: "block", fontSize: "13px", color: MUTED, marginTop: "4px" } },
+        "The watch opens on the surf spot nearest to you. Press the up/down buttons (or tap the spot name) to switch to your own spots below, ordered by distance."
       ),
 
-      Section({ title: `Your spots (${ownRows.length})` }, [
-        ownRows.length
-          ? View({}, ownRows)
-          : Text({ paragraph: true, style: { color: MUTED } }, "None yet. Pick spots from the catalogue or add your own below."),
-      ]),
+      message
+        ? Text({ paragraph: true, style: { display: "block", fontSize: "13px", color: ACCENT, marginTop: "10px" } }, message)
+        : null,
 
-      Section({ title: "Pick from the catalogue", description: `${SPOTS.length} spots in NL, BE, FR, ES, PT and MA` }, [
-        Select({
-          title: "Catalogue spots",
-          label: "Choose spots",
-          multiple: true,
-          options: spotOptions,
-          value: saved,
-          onChange: (value) => setSaved(Array.isArray(value) ? value : value ? [value] : []),
-        }),
-      ]),
+      Text({ style: H }, `Your spots (${ownRows.length})`),
+      ownRows.length
+        ? View({}, ownRows)
+        : Text({ paragraph: true, style: { display: "block", color: MUTED, fontSize: "13px" } }, "None yet. Add spots from the catalogue or your own below."),
 
-      Section({ title: "Add your own spot", description: "Tip: long-press the break in Google Maps to copy its coordinates." }, [
-        TextInput({ label: "Name", placeholder: "e.g. Secret reef", value: form.name, onChange: (v) => (form.name = v) }),
-        TextInput({ label: "Latitude", placeholder: "e.g. 38.9755", value: form.lat, onChange: (v) => (form.lat = v) }),
-        TextInput({ label: "Longitude", placeholder: "e.g. -9.4204", value: form.lon, onChange: (v) => (form.lon = v) }),
-        TextInput({
-          label: "Beach faces (degrees)",
-          placeholder: "direction from the beach to the sea: N 0, E 90, S 180, W 270",
-          value: form.facing,
-          onChange: (v) => (form.facing = v),
-        }),
-        Button({
-          label: "Add spot",
-          color: "primary",
-          style: { marginTop: "8px", borderRadius: "20px" },
-          onClick: addCustom,
-        }),
-      ]),
+      Text({ style: H }, "Add a spot from the catalogue"),
+      Text({ style: { display: "block", fontSize: "12px", color: MUTED } }, `${SPOTS.length} spots in NL, BE, FR, ES, PT and MA. Pick one to add it.`),
+      Select({
+        label: "Choose a spot",
+        options,
+        value: "",
+        onChange: (v) => addCatalogue(Array.isArray(v) ? v[v.length - 1] : v),
+      }),
 
-      message ? Text({ paragraph: true, style: { fontSize: "13px", color: MUTED, marginTop: "8px" } }, message) : null,
+      Text({ style: H }, "Add your own spot"),
+      Text(
+        { paragraph: true, style: { display: "block", fontSize: "12px", color: MUTED } },
+        "Tip: long-press the break in Google Maps to copy its coordinates. Beach faces = direction from the beach to the sea (N 0, E 90, S 180, W 270)."
+      ),
+      input("name", "Name", "e.g. Secret reef"),
+      input("lat", "Latitude", "e.g. 38.9755"),
+      input("lon", "Longitude", "e.g. -9.4204"),
+      input("facing", "Beach faces (degrees)", "e.g. 270 for a west-facing beach"),
+      Button({
+        label: "Add spot",
+        color: "primary",
+        style: { marginTop: "10px", borderRadius: "20px", background: ACCENT },
+        onClick: addCustom,
+      }),
     ].filter(Boolean));
   },
 });

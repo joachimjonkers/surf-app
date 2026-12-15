@@ -9,7 +9,7 @@
 //     h: [9, 10, ...]            column hours (1 h, or 2 h when daylight has more than 10 hours)
 //     w: [13, ...]               wave height, dm
 //     p: [5, ...]                wave period, s
-//     k: [17, ...]               wind, kn
+//     k: [31, ...]               wind, km/h
 //     d: [225, ...]              wind FROM, degrees
 //     c: [1, ...]                wind class: 0 offshore, 1 cross-shore, 2 onshore
 //     tide: [0..100, ...]        water level every half column, scaled to the day's min..max
