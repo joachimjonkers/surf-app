@@ -6,7 +6,7 @@ Status: draft, 2026-12-15. Built as of 2026-12-15: the chart screen (section 3),
 
 - **(decided)** The watch opens on the spot **nearest to you**, and you can switch to your other saved spots on the watch.
 - **(decided)** Spots are picked and managed **on the phone**, in the app's settings page inside the Zepp app (Zepp OS *Settings App*, synced to the watch through the side service).
-- **(proposed)** Nearest = watch GPS (`@zos/sensor` Geolocation, needs `device:os.geolocation`). The last fix is cached, so opening the app never waits on a cold GPS start; it refreshes in the background.
+- **(built)** Nearest = watch GPS (`@zos/sensor` Geolocation, needs `device:os.geolocation`). The last fix is cached, so opening the app never waits on a cold GPS start; it refreshes in the background.
 - **(built)** Your spots: any number of catalogue spots (multi-select) plus your own pins (name, lat/lon, beach facing in degrees), removable on the phone. No manual ordering: the watch orders them by distance, after the nearest spot. At most 8 in the watch list.
 
 ### Spot source
@@ -72,6 +72,13 @@ Round 480×480 AMOLED, black background. One day per screen:
 Built tweaks (2026-12-15): the current-hour column is a clearly lighter band with the hour in
 accent blue; daylight hours and "UPDATED" use a light grey (0xb8c4cc) at 16/14 px; the day
 indicator is a vertical column of dots on the right edge, matching the up/down swipe.
+
+Layout v0.3 (2026-12-15): the column grid (tide, bars, hours, wind) sits around the middle of
+the round screen, between y 168 and 384, so it can run from x 40 to 440 instead of 74 to 406.
+The hero (waves, wind) is spread to x 138 / 342. The current-hour band no longer runs behind
+the tide graph: it covers that column's bar, hour and wind number, with a margin all round,
+and the tide graph gets its own "now" dot on the curve. Without any GPS fix yet, the status
+line adds "NO GPS YET": the list is then only the user's own spots.
 
 ### Navigation (proposed)
 

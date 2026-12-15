@@ -34,13 +34,17 @@ const C = {
 const CLASS_WORD = ["offshore", "cross-shore", "onshore"];
 const periodColor = (p) => (p < 6 ? 0x5f8ea0 : p < 9 ? 0x3fc1e8 : p < 12 ? 0x2b8cff : 0x7a5cff);
 
-// Chart geometry (same numbers as the mockup).
-const X0 = 74;
-const X1 = 406;
-const T_TOP = 186; // tide band
-const T_BOT = 226;
-const BASE = 316; // bottom of the wave bars
+// Chart geometry. The round screen is widest around the middle, so the column grid
+// (tide, bars, hours, wind) sits between y 168 and 384, where it can run from x 40 to 440:
+// at the lowest row (wind numbers, y ~376) the circle still spans x 42..438.
+const X0 = 40;
+const X1 = 440;
+const T_TOP = 176; // tide band
+const T_BOT = 216;
+const BASE = 306; // bottom of the wave bars
 const BAR_MAX = 44;
+const BAND_TOP = BASE - BAR_MAX - 30; // current-hour band: from above the tallest bar label...
+const BAND_BOT = BASE + 80; // ...to below the wind number
 
 // Last GPS fix and forecasts, cached so the app opens (and switches spots) instantly.
 const LOC_KEY = "lastLocation";
@@ -307,52 +311,57 @@ Page(
       const small = n > 8; // 9-10 columns: slightly smaller numbers
 
       // header
-      const name = this.text(240, oy + 50, data.spot, 26, C.muted, "center", 400);
+      const name = this.text(240, oy + 48, data.spot, 26, C.muted, "center", 360);
       name.addEventListener(hmUI.event.CLICK_UP, () => this.switchSpot(1));
       const parts = [day.title];
       if (data.km != null) parts.push(`${data.km} KM`);
       const count = (data.list || []).length;
       if (count > 1) parts.push(`${(data.index || 0) + 1}/${count}`);
-      this.text(240, oy + 76, parts.join("  |  "), 16, C.title, "center", 400);
+      this.text(240, oy + 72, parts.join("  |  "), 16, C.title, "center", 400);
 
       // hero: waves left, wind right
       const hero = day.hero;
-      this.text(158, oy + 100, `${hero.label} WAVES`, 13, C.muted, "center", 170);
-      this.valueWithUnit(158, oy + 142, hero.wave, "m", hero.wave.length > 3 ? 38 : 50, C.accent);
-      this.text(158, oy + 166, `${hero.per}s  ${hero.wdir}`, 19, C.text, "center", 170);
+      // hero: waves left, wind right, spread out to where the circle is already wide
+      const HL = 138;
+      const HR = 342;
+      this.text(HL, oy + 96, `${hero.label} WAVES`, 13, C.muted, "center", 180);
+      this.valueWithUnit(HL, oy + 136, hero.wave, "m", hero.wave.length > 3 ? 40 : 52, C.accent);
+      this.text(HL, oy + 160, `${hero.per}s  ${hero.wdir}`, 19, C.text, "center", 180);
 
-      this.add(hmUI.widget.FILL_RECT, { x: 239, y: oy + 90, w: 2, h: 78, color: C.divider });
+      this.add(hmUI.widget.FILL_RECT, { x: 239, y: oy + 86, w: 2, h: 76, color: C.divider });
 
-      this.text(322, oy + 100, `${hero.label} WIND`, 13, C.muted, "center", 170);
+      this.text(HR, oy + 96, `${hero.label} WIND`, 13, C.muted, "center", 180);
       // km/h: ranges like "26-41" need a smaller size to fit next to the arrow and unit.
-      const windSize = hero.wind.length > 3 ? 32 : hero.wind.length > 2 ? 40 : 50;
-      const left = this.valueWithUnit(326, oy + 142, hero.wind, "km/h", windSize, C.white, 38, 18);
-      this.arrow(left + 15, oy + 126, hero.from, hero.cls, 32);
+      const windSize = hero.wind.length > 3 ? 34 : hero.wind.length > 2 ? 42 : 52;
+      const left = this.valueWithUnit(HR + 4, oy + 136, hero.wind, "km/h", windSize, C.white, 38, 18);
+      this.arrow(left + 15, oy + 120, hero.from, hero.cls, 32);
       this.text(
-        322, oy + 166, `${CLASS_WORD[hero.cls]}  g${hero.gust}`, 19, C.cls[hero.cls], "center", 220
+        HR, oy + 160, `${CLASS_WORD[hero.cls]}  g${hero.gust}`, 19, C.cls[hero.cls], "center", 220
       );
 
-      // current hour band (today)
+      // current hour (today): a band behind the bars, hour and wind of that column,
+      // drawn first so everything sits on top of it, and a marker on the tide curve
       if (day.nowCol >= 0) {
         this.add(hmUI.widget.FILL_RECT, {
-          x: Math.round(X0 + colW * day.nowCol + 1),
-          y: oy + T_TOP - 6,
-          w: Math.round(colW - 2),
-          h: BASE + 82 - T_TOP,
-          radius: 8,
+          x: Math.round(X0 + colW * day.nowCol + 2),
+          y: oy + BAND_TOP,
+          w: Math.round(colW - 4),
+          h: BAND_BOT - BAND_TOP,
+          radius: 10,
           color: C.nowBand,
         });
       }
 
-      this.drawTide(day, oy);
+      this.drawTide(day, oy, day.nowCol >= 0 ? (day.nowCol + 0.5) / n : null);
 
       // wave bars, one height scale for all days (data.maxWave, dm)
+      const barW = Math.min(28, Math.round(colW * 0.5));
       for (let k = 0; k < n; k++) {
         const hgt = Math.max(6, Math.round((day.w[k] / data.maxWave) * BAR_MAX));
         this.add(hmUI.widget.FILL_RECT, {
-          x: Math.round(cx(k) - (small ? 9 : 11)),
+          x: Math.round(cx(k) - barW / 2),
           y: oy + BASE - hgt,
-          w: small ? 18 : 22,
+          w: barW,
           h: hgt,
           radius: 5,
           color: periodColor(day.p[k]),
@@ -369,20 +378,20 @@ Page(
       // wind row
       for (let k = 0; k < n; k++) {
         this.arrow(cx(k), oy + BASE + 40, day.d[k], day.c[k], 24);
-        this.text(cx(k), oy + BASE + 78, String(day.k[k]), small ? 15 : 17, C.text, "center", 40);
+        this.text(cx(k), oy + BASE + 68, String(day.k[k]), small ? 15 : 17, C.text, "center", 40);
       }
 
       // sunrise - sunset
       const sw = textWidth(day.sun, 16);
       const sx = 240 - (sw + 26) / 2;
-      this.add(hmUI.widget.IMG, { x: Math.round(sx), y: oy + 410, src: "sun.png" });
-      this.text(sx + 26, oy + 426, day.sun, 16, C.footer, "left", sw + 10);
+      this.add(hmUI.widget.IMG, { x: Math.round(sx), y: oy + 404, src: "sun.png" });
+      this.text(sx + 26, oy + 420, day.sun, 16, C.footer, "left", sw + 10);
 
       // day dots: a vertical column on the right edge, because days change with an up/down swipe
       const days = data.days.length;
       for (let d = 0; d < days; d++) {
         this.add(hmUI.widget.CIRCLE, {
-          center_x: 458,
+          center_x: 465, // just outside the chart (x 440), where the edge is still vertical
           center_y: oy + 240 - ((days - 1) * 16) / 2 + d * 16,
           radius: 4,
           color: d === index ? C.accent : C.dotOff,
@@ -391,11 +400,15 @@ Page(
 
       // status (first page only): last update or a refresh problem
       if (index === 0) {
-        this.text(240, oy + 452, status || `UPDATED ${data.updated}`, 14, C.footer, "center", 240);
+        let line = status || `UPDATED ${data.updated}`;
+        // Without a GPS fix the list is only the user's own spots, not the nearest one.
+        if (!status && !this.state.location) line += "  |  NO GPS YET";
+        this.text(240, oy + 446, line, 14, C.footer, "center", 280);
       }
     },
 
-    drawTide(day, oy) {
+    // nowF: where the current hour sits on the time axis (0..1), or null on other days.
+    drawTide(day, oy, nowF) {
       const pts = day.tide;
       const tx = (f) => X0 + f * (X1 - X0);
       const ty = (v) => T_BOT - (v / 100) * (T_BOT - T_TOP);
@@ -427,10 +440,20 @@ Page(
         const y = ty(level);
         canvas.drawCircle({ center_x: px(x), center_y: py(y), radius: 6, color: C.tideDot });
         canvas.drawCircle({ center_x: px(x), center_y: py(y), radius: 3, color: 0x000000 });
-        const anchor = x < 150 ? "left" : x > 330 ? "right" : "center";
+        const anchor = x < 110 ? "left" : x > 370 ? "right" : "center";
         const ax = anchor === "left" ? x - 8 : anchor === "right" ? x + 8 : x;
         const label = `${type === "H" ? "HIGH" : "LOW"} ${time}`;
         this.text(ax, oy + (type === "H" ? y + 24 : y - 11), label, 15, C.tideDot, anchor, 120);
+      }
+      if (nowF != null) {
+        // tide level now, interpolated between samples
+        const at = nowF * (pts.length - 1);
+        const i = Math.min(pts.length - 2, Math.floor(at));
+        const v = pts[i] + (pts[i + 1] - pts[i]) * (at - i);
+        const x = px(tx(nowF));
+        const y = py(ty(v));
+        canvas.drawCircle({ center_x: x, center_y: y, radius: 7, color: C.white });
+        canvas.drawCircle({ center_x: x, center_y: y, radius: 4, color: C.accent });
       }
       if (day.before) this.text(X0 + 2, oy + T_BOT + 22, `< ${day.before}`, 13, C.tideDim, "left", 130);
       if (day.after) this.text(X1 - 2, oy + T_BOT + 22, `${day.after} >`, 13, C.tideDim, "right", 130);
