@@ -1,13 +1,14 @@
 import { BaseSideService } from "@zeppos/zml/base-side";
 import { SPOTS } from "../shared/spots";
 import { nearestSpots, isValidLocation } from "../shared/geo";
-
-// Used until the watch has had a GPS fix.
-const DEFAULT_SPOT_ID = "scheveningen";
+import { buildForecast } from "./forecast";
 
 // Runs on the phone (inside the Zepp app), which has internet access.
 // The watch asks for data with this.request({ method: "GET_FORECAST", params: { lat, lon } }).
 // With a location it forecasts the nearest catalogue spot, otherwise the default spot.
+
+// Used until the watch has had a GPS fix.
+const DEFAULT_SPOT_ID = "scheveningen";
 
 const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
 const WEATHER_URL = "https://api.open-meteo.com/v1/forecast";
@@ -30,44 +31,27 @@ async function getJson(url) {
 }
 
 async function fetchForecast(spot) {
-  const base = { latitude: spot.lat, longitude: spot.lon, timezone: "auto" };
+  // 4 days so the third day's evening tide turn is still in range.
+  const base = { latitude: spot.lat, longitude: spot.lon, timezone: "auto", forecast_days: 4 };
 
-  const [marine, weather] = await Promise.all([
+  const [marine, wx] = await Promise.all([
     getJson(
       `${MARINE_URL}?${query({
         ...base,
-        current:
-          "wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction",
+        hourly: "wave_height,wave_period,wave_direction,sea_level_height_msl",
       })}`
     ),
     getJson(
       `${WEATHER_URL}?${query({
         ...base,
-        current: "wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+        hourly: "wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+        daily: "sunrise,sunset",
         wind_speed_unit: "kn",
       })}`
     ),
   ]);
 
-  const m = marine.current;
-  const w = weather.current;
-
-  // Keep the payload small: the watch-phone link is slow.
-  return {
-    spot: spot.name,
-    spotId: spot.id,
-    distanceKm: spot.distanceKm == null ? null : spot.distanceKm,
-    time: m.time,
-    waveHeight: m.wave_height,
-    wavePeriod: m.wave_period,
-    waveDir: m.wave_direction,
-    swellHeight: m.swell_wave_height,
-    swellPeriod: m.swell_wave_period,
-    swellDir: m.swell_wave_direction,
-    windSpeed: w.wind_speed_10m,
-    windGust: w.wind_gusts_10m,
-    windDir: w.wind_direction_10m,
-  };
+  return buildForecast(marine, wx, spot, Date.now());
 }
 
 AppSideService(

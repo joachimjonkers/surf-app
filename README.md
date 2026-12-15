@@ -21,7 +21,12 @@ watch (page/)  ──this.request()──▶  phone (app-side/)  ──fetch()�
      └──────────── small JSON ─────────────┘
 ```
 
-- `page/`: the UI on the watch. It cannot reach the internet by itself.
+- `page/`: the UI on the watch. It cannot reach the internet by itself. One 480x480 page per day
+  (today + 2), swiped up/down: wave and wind "now" (today) or daylight ranges, a tide strip with
+  high/low times, hourly wave bars coloured by period, wind arrows coloured offshore / cross /
+  onshore. Design: `docs/mockups/chart-v1.png`. The last forecast is cached for instant opening.
+- `app-side/forecast.js`: turns the Open-Meteo responses into the small ready-to-draw payload
+  (about 1.4 KB for three days). `node tools/forecast-check.mjs <spotId>` prints it for any spot.
 - `app-side/`: the side service. It runs inside the Zepp phone app and does the HTTP calls.
 - `setting/`: the settings page in the Zepp phone app. This is planned, for choosing a spot.
 - `shared/spots.js`: the built-in spot catalogue (generated, see below). Only the phone side loads it.
@@ -57,7 +62,7 @@ country for each spot, to catch coordinates in the wrong town. Results are cache
   In the simulator, open the device download manager, download **Amazfit T-Rex 3** and start it.
   The v2 simulator runs the T-Rex 3 model (firmware v1.0.2) without tun/tap or Reduced Security.
 
-![Surf v0.1 in the T-Rex 3 simulator](docs/simulator-v0.1.png)
+![Surf v0.2 chart screen in the T-Rex 3 simulator (Ribeira d'Ilhas)](docs/simulator-v0.2.png)
 
 ## Daily loop
 
@@ -89,6 +94,9 @@ npm run preview   # QR code to sideload onto the real watch (needs `zeus login` 
   the simulator when it did; the page now stops it in a `setTimeout`.
 - Open-Meteo rate limits (600 calls a minute) are shared by everything on this machine, including
   `tools/spots/build.mjs`. While it runs, the app's forecast calls can fail with a rate-limit error.
+- `swipeToIndex({ index })` is 0-based, `getSwiperIndex()` is 1-based.
+- Open-Meteo's hourly sea level has small wobbles (e.g. +0.08 m mid-ebb at Texel). Tide turns
+  closer than 15% of the range are dropped in pairs, smallest first.
 - Use ASCII punctuation in UI strings. The watch fonts may not have glyphs such as `…` or `–`.
 - Keep the payloads between the phone and the watch small. The Bluetooth link is slow.
 - `appId` 24794 comes from the template. Register an app in the Zepp developer console and

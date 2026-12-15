@@ -1,6 +1,6 @@
 # Surf app — spec v0.2 (draft)
 
-Status: draft, 2026-12-15. Decisions marked **(decided)** came from Joachim; **(proposed)** are defaults to confirm or change.
+Status: draft, 2026-12-15. The chart screen (section 3) is built as of 2026-12-15; spot switching and the phone settings page are not. Decisions marked **(decided)** came from Joachim; **(proposed)** are defaults to confirm or change.
 
 ## 1. Spots
 
@@ -65,7 +65,7 @@ Round 480×480 AMOLED, black background. One day per screen:
             Tue  ● ○ ○               day + page dots
 ```
 
-- **(proposed)** In winter ~8 daylight hours fit at 1 h per column (~48 px). In summer (~16 h) columns become 2-hourly so the screen never scrolls sideways.
+- **(built)** Up to 10 daylight hours at 1 h per column; longer days switch to 2-hour columns (max 8), so the screen never scrolls sideways.
 - **(proposed)** Wave bar colour encodes period (short/choppy = pale, long groundswell = deep accent), so the chart says "size and quality" without extra text.
 - **(proposed)** Icons are drawn as SVG and exported to PNG in the build (arrow, tide H/L markers, wave, wind). They stay crisp at tiny sizes and are easy to recolour. The OpenAI key is only needed if we want a generated app icon / launcher art.
 
@@ -87,5 +87,5 @@ Round 480×480 AMOLED, black background. One day per screen:
 1. Request a SurfMap invite (Joachim), then check Dutch coverage and whether spots have a facing.
 2. ~~Catalogue regions~~: NL, BE, FR, ES, PT, MA (decided 2026-12-15).
 3. Validate Open-Meteo tide times against Rijkswaterstaat for a few days.
-4. Visual mockup of the chart screen (rendered at 480×480) before building.
+4. ~~Visual mockup~~: docs/mockups/chart-v1.png, approved and built 2026-12-15. Gust label stays short ("g29"), Joachim's preference.
 5. Later: session tracking (`WORKOUT_EXTENSION` app type), not part of v0.2.
