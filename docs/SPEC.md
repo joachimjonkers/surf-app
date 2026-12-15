@@ -1,0 +1,91 @@
+# Surf app — spec v0.2 (draft)
+
+Status: draft, 2026-12-15. Decisions marked **(decided)** came from Joachim; **(proposed)** are defaults to confirm or change.
+
+## 1. Spots
+
+- **(decided)** The watch opens on the spot **nearest to you**, and you can switch to your other saved spots on the watch.
+- **(decided)** Spots are picked and managed **on the phone**, in the app's settings page inside the Zepp app (Zepp OS *Settings App*, synced to the watch through the side service).
+- **(proposed)** Nearest = watch GPS (`@zos/sensor` Geolocation, needs `device:os.geolocation`). The last fix is cached, so opening the app never waits on a cold GPS start; it refreshes in the background.
+- **(proposed)** Saved list: up to 6 spots. Each spot = name, lat/lon, beach facing (degrees, for offshore/onshore). Add, remove, reorder on the phone.
+
+### Spot source
+
+There is no free, official API with named surf spots:
+
+| Source | Finding (2026-12-15) |
+|---|---|
+| OpenStreetMap `sport=surfing` | ~1,300 tags worldwide. Near Scheveningen only shops, lake windsurf clubs and an indoor pool, so no sea spots. Near Peniche usable but mixed with schools/shops. |
+| Wikidata "surf break" | 4 items with coordinates. Useless. |
+| Surfline / Magicseaweed | Only unofficial scrapers. Not used. |
+| **SurfMap API** (surf-map.com/api) | 5,000+ hand-maintained spots, `/v1/spots/nearby`, search, hourly forecast with rating, harmonic tides. **Invite-only**. Free Developer tier: 50 calls/day, 10/min, 3-day forecast, **60 days to evaluate**, "Surf data by SurfMap" link required. After that $39/month (Starter). Storing the spot database offline is only in the custom Scale tier. Unknown: Dutch coverage, and whether spots carry a beach facing. |
+
+**(decided 2026-12-15)** Start with the built-in catalogue for NL, BE, FR, ES, PT and MA
+(`tools/spots/catalogue.src.json`, 131 spots, facing computed from terrain). SurfMap stays a
+possible later provider.
+
+Pluggable spot provider:
+1. **SurfMap** for *search* and *nearby suggestions* in the phone settings once there is a key. Joachim requests an invite (contact@surf-map.com) and we first test `GET /v1/spots?q=Scheveningen`.
+2. **Built-in catalogue** (Dutch coast first: Domburg, Scheveningen, Zandvoort, Wijk aan Zee, Egmond, Petten, Texel, …) with a hand-checked beach facing. Used without a key, and as the fallback.
+3. **Own pin**: name + coordinates + facing set with a compass dial.
+
+## 2. Forecast content
+
+- **(decided)** Today + 2 days, one screen per day.
+- **(decided)** Daylight hours only: sunrise to sunset of that day (Open-Meteo `daily=sunrise,sunset`, spot's local time).
+- **(decided)** Shown per hour: wave height, wave period, wind speed + direction.
+- **(decided)** Tide: high and low water times marked on the timeline. This is the important one.
+- **(decided)** Wind coloured by how it hits the beach: **green offshore, amber cross-shore, red onshore** (wind direction vs spot facing; proposed bands: offshore within ±45° of straight offshore, onshore within ±45° of straight onshore, cross in between).
+- **(proposed)** Units: metres, seconds, knots, 24h clock. Not configurable in v0.2.
+
+### Data sources
+
+| Data | Source | Note |
+|---|---|---|
+| Waves (height, period, direction) | Open-Meteo Marine, hourly | Already in v0.1. |
+| Wind (speed, gusts, direction) | Open-Meteo Forecast, hourly, `wind_speed_unit=kn` | Already in v0.1. |
+| Sunrise / sunset | Open-Meteo Forecast `daily` | Verified: Scheveningen 08:45–16:30 on 2026-12-15. |
+| Tide | Open-Meteo Marine `sea_level_height_msl`, hourly | Verified: clean semi-diurnal curve, ~2 m range at Scheveningen. H/L found as local extremes, refined to ~10 min with a parabolic fit. Open-Meteo warns tide accuracy near coasts is limited, so **validate against Rijkswaterstaat tide tables** before trusting it. Use SurfMap tides instead if we get a key. |
+
+## 3. Watch layout: "Chart" (decided)
+
+Round 480×480 AMOLED, black background. One day per screen:
+
+```
+        Scheveningen   1/3          spot name + index of saved spots
+          1.1m  6s  W               "now" (or first daylight hour on future days), large
+   ┌──────────────────────────┐
+   │ ~~~\          /~~~        │     tide curve, faint, behind the bars
+   │ H 06:12  L 12:20  H 18:30 │     H/L markers on the curve + times
+   │  ▆  ▇  █  ▇  ▆  ▅  ▅  ▄   │     wave bars per hour (height = m, colour = period)
+   │  ↙  ↙  ←  ←  ↖  ↖  ↑  ↑   │     wind arrows rotated to direction, coloured off/cross/on
+   │ 15 18 22 24 20 17 14 12   │     wind kn
+   │ 09 10 11 12 13 14 15 16   │     hour axis; current hour highlighted
+   └──────────────────────────┘
+            Tue  ● ○ ○               day + page dots
+```
+
+- **(proposed)** In winter ~8 daylight hours fit at 1 h per column (~48 px). In summer (~16 h) columns become 2-hourly so the screen never scrolls sideways.
+- **(proposed)** Wave bar colour encodes period (short/choppy = pale, long groundswell = deep accent), so the chart says "size and quality" without extra text.
+- **(proposed)** Icons are drawn as SVG and exported to PNG in the build (arrow, tide H/L markers, wave, wind). They stay crisp at tiny sizes and are easy to recolour. The OpenAI key is only needed if we want a generated app icon / launcher art.
+
+### Navigation (proposed)
+
+- Swipe up/down: today → tomorrow → day after.
+- Physical **up/down buttons**: previous/next saved spot (works with wet hands).
+- Tap the spot name: list of saved spots, with "nearest" on top.
+- Swipe right: exit (Zepp OS system gesture, can't be reused).
+
+## 4. Architecture
+
+- **Phone side service** does all the work: fetches, picks daylight hours, finds tide extremes, classifies wind against spot facing, and sends a **compact** payload per spot/day (small integer arrays, no strings beyond names). BLE messages must stay small.
+- **Watch** caches the last payload per spot (`device:os.local_storage`) so it opens instantly and works offline. "Updated HH:MM" shows the age; it refreshes when older than 1 h.
+- **Settings App** (`setting/` module) is the phone UI for the spot list; it stores the list in `settingsStorage`, which the side service reads.
+
+## 5. Open items
+
+1. Request a SurfMap invite (Joachim), then check Dutch coverage and whether spots have a facing.
+2. ~~Catalogue regions~~: NL, BE, FR, ES, PT, MA (decided 2026-12-15).
+3. Validate Open-Meteo tide times against Rijkswaterstaat for a few days.
+4. Visual mockup of the chart screen (rendered at 480×480) before building.
+5. Later: session tracking (`WORKOUT_EXTENSION` app type), not part of v0.2.

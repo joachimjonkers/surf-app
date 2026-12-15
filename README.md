@@ -24,8 +24,29 @@ watch (page/)  ──this.request()──▶  phone (app-side/)  ──fetch()�
 - `page/`: the UI on the watch. It cannot reach the internet by itself.
 - `app-side/`: the side service. It runs inside the Zepp phone app and does the HTTP calls.
 - `setting/`: the settings page in the Zepp phone app. This is planned, for choosing a spot.
-- `utils/config/spot.js`: the default spot, for now Scheveningen.
+- `shared/spots.js`: the built-in spot catalogue (generated, see below). Only the phone side loads it.
+- `shared/geo.js`: distance and nearest-spot lookup.
+- The watch takes one GPS fix per launch and caches it. The phone forecasts the catalogue spot
+  nearest to that fix (Scheveningen until the first fix).
 - Data comes from the [Open-Meteo Marine API](https://open-meteo.com/en/docs/marine-weather-api) (waves and swell) and the Forecast API (wind). Both are free and need no API key.
+
+## Spot catalogue
+
+`tools/spots/catalogue.src.json` lists the spots: id, name, country, region, lat, lon, and an
+optional 7th value to override the beach facing by hand. Countries: NL, BE, FR, ES, PT, MA.
+
+```bash
+node tools/spots/build.mjs --reverse   # check every spot, compute facing, write shared/spots.js
+node tools/spots/test.mjs              # catalogue and nearest-spot checks
+```
+
+`build.mjs` samples a ring of points around each spot with the Open-Meteo elevation API
+(open water is exactly 0 m). From that it computes the **facing**, the bearing from the beach to
+open water, which drives the offshore/onshore wind colour. It also flags spots that look
+inland, offshore or on an ambiguous coastline. `--reverse` adds the OpenStreetMap place name and
+country for each spot, to catch coordinates in the wrong town. Results are cached in
+`tools/spots/.cache.json`. Open-Meteo counts every sampled coordinate as one call (600 a minute,
+10,000 a day), so a full run from an empty cache takes about 8 minutes.
 
 ## Toolchain
 
@@ -60,6 +81,14 @@ npm run preview   # QR code to sideload onto the real watch (needs `zeus login` 
   scratch files outside the project.
 - The "Updated" time is the spot's local time (Open-Meteo `timezone=auto`).
 
+- The simulator has no GPS setting. Its fixed position is 34.05 N, 118.25 E (eastern China),
+  so in the simulator the nearest catalogue spot is Texel Paal 17 at about 8,400 km. The page
+  reads coordinates as DMS and applies the N/S/E/W letter itself, so the sign never depends on
+  how a firmware formats decimal degrees.
+- Do not stop the Geolocation sensor from inside its own `onChange` callback. The app hung in
+  the simulator when it did; the page now stops it in a `setTimeout`.
+- Open-Meteo rate limits (600 calls a minute) are shared by everything on this machine, including
+  `tools/spots/build.mjs`. While it runs, the app's forecast calls can fail with a rate-limit error.
 - Use ASCII punctuation in UI strings. The watch fonts may not have glyphs such as `…` or `–`.
 - Keep the payloads between the phone and the watch small. The Bluetooth link is slow.
 - `appId` 24794 comes from the template. Register an app in the Zepp developer console and

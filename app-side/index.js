@@ -1,8 +1,13 @@
 import { BaseSideService } from "@zeppos/zml/base-side";
-import { DEFAULT_SPOT } from "../utils/config/spot";
+import { SPOTS } from "../shared/spots";
+import { nearestSpots, isValidLocation } from "../shared/geo";
+
+// Used until the watch has had a GPS fix.
+const DEFAULT_SPOT_ID = "scheveningen";
 
 // Runs on the phone (inside the Zepp app), which has internet access.
-// The watch asks for data with this.request({ method: "GET_FORECAST" }).
+// The watch asks for data with this.request({ method: "GET_FORECAST", params: { lat, lon } }).
+// With a location it forecasts the nearest catalogue spot, otherwise the default spot.
 
 const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
 const WEATHER_URL = "https://api.open-meteo.com/v1/forecast";
@@ -15,9 +20,13 @@ function query(params) {
 
 async function getJson(url) {
   const response = await fetch({ url, method: "GET" });
-  return typeof response.body === "string"
-    ? JSON.parse(response.body)
-    : response.body;
+  const body =
+    typeof response.body === "string" ? JSON.parse(response.body) : response.body;
+  // Open-Meteo answers errors (bad request, rate limit) with { error: true, reason }.
+  if (!body || body.error) {
+    throw new Error((body && body.reason) || `HTTP ${response.status}`);
+  }
+  return body;
 }
 
 async function fetchForecast(spot) {
@@ -46,6 +55,8 @@ async function fetchForecast(spot) {
   // Keep the payload small: the watch-phone link is slow.
   return {
     spot: spot.name,
+    spotId: spot.id,
+    distanceKm: spot.distanceKm == null ? null : spot.distanceKm,
     time: m.time,
     waveHeight: m.wave_height,
     wavePeriod: m.wave_period,
@@ -65,7 +76,11 @@ AppSideService(
 
     onRequest(req, res) {
       if (req.method === "GET_FORECAST") {
-        fetchForecast(DEFAULT_SPOT)
+        const loc = req.params;
+        const spot = isValidLocation(loc)
+          ? nearestSpots(SPOTS, loc.lat, loc.lon, 1)[0]
+          : SPOTS.find((s) => s.id === DEFAULT_SPOT_ID);
+        fetchForecast(spot)
           .then((data) => res(null, { ok: true, data }))
           .catch((e) => {
             console.log("forecast fetch failed", e);
