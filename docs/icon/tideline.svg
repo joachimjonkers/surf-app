@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 248" width="248" height="248">
+<defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="248" height="248">
+<rect width="248" height="248" fill="black"/><circle cx="124" cy="124" r="124" fill="white"/>
+<circle cx="146" cy="186" r="66" fill="black"/><path d="M171,205 L276.0,219.8 A106 106 0 0 1 152.6,309.4 Z" fill="white"/>
+<circle cx="171" cy="205" r="39" fill="white"/></mask>
+<clipPath id="clip"><circle cx="124" cy="124" r="124"/></clipPath><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5EE6C9"/><stop offset="0.55" stop-color="#0E9AA7"/><stop offset="1" stop-color="#0B3B6E"/></linearGradient></defs><g mask="url(#m)" clip-path="url(#clip)"><rect width="248" height="248" fill="url(#g)"/></g></svg>

@@ -80,7 +80,7 @@ AppSettingsPage({
     ];
 
     return View({ style: { padding: "12px 16px" } }, [
-      Text({ bold: true, style: { fontSize: "20px", color: ACCENT, marginBottom: "4px" } }, "Surf spots"),
+      Text({ bold: true, style: { fontSize: "20px", color: ACCENT, marginBottom: "4px" } }, "Tideline: surf spots"),
       Text(
         { paragraph: true, style: { fontSize: "13px", color: MUTED } },
         "The watch always opens on the spot nearest to you. Press the up/down buttons (or tap the spot name) to switch to your own spots below, ordered by distance."

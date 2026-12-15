@@ -1,4 +1,6 @@
-# Surf — Zepp OS app for Amazfit T-Rex 3
+# Tideline — Amazfit Surf Forecast
+
+Zepp OS app for the Amazfit T-Rex 3. (The repo and folder are still called `surf-app`.)
 
 Surf forecast on the wrist. Session tracking may follow later.
 
@@ -109,8 +111,11 @@ npm run preview   # QR code to sideload onto the real watch (needs `zeus login` 
   closer than 15% of the range are dropped in pairs, smallest first.
 - Use ASCII punctuation in UI strings. The watch fonts may not have glyphs such as `…` or `–`.
 - Keep the payloads between the phone and the watch small. The Bluetooth link is slow.
-- `appId` 24794 comes from the template. Register an app in the Zepp developer console and
-  use its ID before sideloading, so it cannot clash with another app.
+- `appId` 1141671 is registered in the Zepp developer console (console.zepp.com) as
+  "Tideline - Surf Forecast" (registered 2026-12-15, status "Ready for Submission"; nothing
+  submitted to the store). The console limits app names to 30 characters.
+- App icon: `assets/common.r/icon.png` (248 px), from `docs/icon/tideline.svg`, a spiral wave
+  built from circles (`docs/icon/spiral-colours.build.mjs`, colourway V5).
 - The template's npm install fails when it runs inside `zeus create`, because of the space in the
   "Project X" path. Run `npm install` by hand afterwards.
 - `zeus create` asks its questions interactively and cannot be answered with flags.

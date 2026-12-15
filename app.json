@@ -1,16 +1,16 @@
 {
   "configVersion": "v3",
   "app": {
-    "appId": 24794,
-    "appName": "Surf",
+    "appId": 1141671,
+    "appName": "Tideline",
     "appType": "app",
     "version": {
-      "code": 1,
-      "name": "0.1.0"
+      "code": 2,
+      "name": "0.2.0"
     },
     "icon": "icon.png",
     "vender": "zepp",
-    "description": "Surf forecast for Amazfit T-Rex 3"
+    "description": "Tideline - Amazfit Surf Forecast. Waves, wind and tides through the day for the nearest surf spot."
   },
   "permissions": [
     "data:os.device.info",
@@ -49,7 +49,7 @@
   },
   "i18n": {
     "en-US": {
-      "appName": "Surf"
+      "appName": "Tideline"
     }
   },
   "defaultLanguage": "en-US"

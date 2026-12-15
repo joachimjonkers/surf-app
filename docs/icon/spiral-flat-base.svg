@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 248" width="248" height="248">
+<defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="248" height="248">
+<rect width="248" height="248" fill="black"/>
+<path d="M48.02632034710969,222 A124 124 0 1 1 199.97367965289033,222 Z" fill="white"/>
+<circle cx="148" cy="166" r="60" fill="black"/>
+<path d="M170,186 L269.0,199.9 A100 100 0 0 1 152.6,284.5 Z" fill="white"/>
+<circle cx="170" cy="186" r="35" fill="white"/>
+<rect x="0" y="222" width="248" height="26" fill="black"/>
+</mask>
+<mask id="outside" maskUnits="userSpaceOnUse" x="0" y="0" width="248" height="248"><rect width="248" height="248" fill="white"/><circle cx="124" cy="124" r="124" fill="black"/></mask>
+</defs>
+<clipPath id="clip"><path d="M48.02632034710969,222 A124 124 0 1 1 199.97367965289033,222 Z"/></clipPath>
+<rect width="248" height="248" fill="#1E6FF0" mask="url(#m)" clip-path="url(#clip)"/>
+</svg>
