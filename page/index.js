@@ -3,9 +3,12 @@ import { log as Logger } from "@zos/utils";
 import { Geolocation } from "@zos/sensor";
 import { localStorage } from "@zos/storage";
 import { setScrollMode, SCROLL_MODE_SWIPER } from "@zos/page";
+import { onKey, offKey, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK } from "@zos/interaction";
 import { BasePage } from "@zeppos/zml/base-page";
 
 // Chart screen (docs/mockups/chart-v1.png): one 480x480 page per day, swipe up/down.
+// Up/down buttons (or a tap on the spot name) switch between spots: the nearest spot first,
+// then the user's own spots from the phone settings page, by distance.
 // The phone side sends a ready-to-draw payload (see app-side/forecast.js).
 
 const logger = Logger.getLogger("surf");
@@ -38,9 +41,10 @@ const T_BOT = 226;
 const BASE = 316; // bottom of the wave bars
 const BAR_MAX = 44;
 
-// Last GPS fix and last forecast, cached so the app opens instantly.
+// Last GPS fix and forecasts, cached so the app opens (and switches spots) instantly.
 const LOC_KEY = "lastLocation";
-const DATA_KEY = "lastForecast";
+const DATA_KEY = "lastForecast"; // the nearest spot, shown on launch
+const spotKey = (id) => `fc:${id}`; // per spot, for switching
 // Refetch when a new fix is this far from the location the forecast was made for.
 const MOVED_KM = 5;
 
@@ -76,6 +80,8 @@ Page(
       ui: [], // every widget currently on screen, so a redraw can remove them
       location: null, // location the shown forecast was requested for
       data: null,
+      spotId: null, // spot asked for; null = the first of the list (nearest)
+      list: [], // [[id, name], ...] from the last answer
       geo: null,
       onGeo: null,
     },
@@ -87,19 +93,42 @@ Page(
       else this.message("Loading...");
       this.loadForecast();
       this.startGps();
+      this.onKeyHandler = (key, event) => {
+        if (event !== KEY_EVENT_CLICK) return false;
+        if (key === KEY_UP) return this.switchSpot(-1);
+        if (key === KEY_DOWN) return this.switchSpot(1);
+        return false;
+      };
+      onKey({ callback: this.onKeyHandler });
     },
 
     onDestroy() {
       this.stopGps();
+      offKey();
+    },
+
+    // Move through the spot list; returns true so the button press is not used for scrolling.
+    switchSpot(step) {
+      const list = this.state.list;
+      if (list.length < 2) return true;
+      const at = list.findIndex(([id]) => id === (this.state.data && this.state.data.spotId));
+      const next = list[(Math.max(0, at) + step + list.length) % list.length];
+      this.state.spotId = next[0];
+      const cached = readJson(spotKey(next[0]));
+      if (cached && cached.days) this.render(cached, "Loading...");
+      else this.message(`Loading ${next[1]}...`);
+      this.loadForecast();
+      return true;
     },
 
     // ---------- data ----------
 
     loadForecast(attempt = 1) {
       const loc = this.state.location;
+      const wanted = this.state.spotId;
       this.request({
         method: "GET_FORECAST",
-        params: loc ? { lat: loc.lat, lon: loc.lon } : {},
+        params: { ...(loc ? { lat: loc.lat, lon: loc.lon } : {}), spotId: wanted },
       })
         .then((res) => {
           if (!res || !res.ok) {
@@ -107,8 +136,14 @@ Page(
             this.failed("No data from phone");
             return;
           }
-          localStorage.setItem(DATA_KEY, JSON.stringify(res.data));
-          this.render(res.data, "");
+          const data = res.data;
+          // The user may have switched again while this request was underway.
+          if (this.state.spotId !== wanted) return;
+          const json = JSON.stringify(data);
+          localStorage.setItem(spotKey(data.spotId), json);
+          if (data.index === 0) localStorage.setItem(DATA_KEY, json);
+          this.state.list = data.list || [];
+          this.render(data, "");
         })
         .catch((e) => {
           logger.log("request failed", e);
@@ -150,7 +185,10 @@ Page(
         setTimeout(() => {
           geo.offChange(onGeo);
           geo.stop();
-          if (!prev || approxKm(prev, fix) > MOVED_KM) this.loadForecast();
+          if (!prev || approxKm(prev, fix) > MOVED_KM) {
+            this.state.spotId = null; // new place: start again from the nearest spot
+            this.loadForecast();
+          }
         }, 0);
       };
       this.state.geo = geo;
@@ -239,6 +277,7 @@ Page(
 
     render(data, status) {
       this.state.data = data;
+      if (data.list && data.list.length) this.state.list = data.list;
       this.clear();
       setScrollMode({
         mode: SCROLL_MODE_SWIPER,
@@ -254,9 +293,13 @@ Page(
       const small = n > 8; // 9-10 columns: slightly smaller numbers
 
       // header
-      this.text(240, oy + 50, data.spot, 26, C.muted, "center", 400);
-      const sub = data.km == null ? day.title : `${day.title}  |  ${data.km} KM`;
-      this.text(240, oy + 76, sub, 16, C.title, "center", 400);
+      const name = this.text(240, oy + 50, data.spot, 26, C.muted, "center", 400);
+      name.addEventListener(hmUI.event.CLICK_UP, () => this.switchSpot(1));
+      const parts = [day.title];
+      if (data.km != null) parts.push(`${data.km} KM`);
+      const count = (data.list || []).length;
+      if (count > 1) parts.push(`${(data.index || 0) + 1}/${count}`);
+      this.text(240, oy + 76, parts.join("  |  "), 16, C.title, "center", 400);
 
       // hero: waves left, wind right
       const hero = day.hero;
@@ -322,10 +365,10 @@ Page(
       this.text(sx + 24, oy + 424, day.sun, 14, C.dim, "left", sw + 10);
 
       // day dots
-      const count = data.days.length;
-      for (let d = 0; d < count; d++) {
+      const days = data.days.length;
+      for (let d = 0; d < days; d++) {
         this.add(hmUI.widget.CIRCLE, {
-          center_x: 240 - ((count - 1) * 14) / 2 + d * 14,
+          center_x: 240 - ((days - 1) * 14) / 2 + d * 14,
           center_y: oy + 442,
           radius: 4,
           color: d === index ? C.accent : C.dotOff,

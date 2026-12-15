@@ -1,13 +1,13 @@
 # Surf app — spec v0.2 (draft)
 
-Status: draft, 2026-12-15. The chart screen (section 3) is built as of 2026-12-15; spot switching and the phone settings page are not. Decisions marked **(decided)** came from Joachim; **(proposed)** are defaults to confirm or change.
+Status: draft, 2026-12-15. Built as of 2026-12-15: the chart screen (section 3), spot switching on the watch and the phone settings page (section 1). The settings page is not yet tested on a phone. Decisions marked **(decided)** came from Joachim; **(proposed)** are defaults to confirm or change.
 
 ## 1. Spots
 
 - **(decided)** The watch opens on the spot **nearest to you**, and you can switch to your other saved spots on the watch.
 - **(decided)** Spots are picked and managed **on the phone**, in the app's settings page inside the Zepp app (Zepp OS *Settings App*, synced to the watch through the side service).
 - **(proposed)** Nearest = watch GPS (`@zos/sensor` Geolocation, needs `device:os.geolocation`). The last fix is cached, so opening the app never waits on a cold GPS start; it refreshes in the background.
-- **(proposed)** Saved list: up to 6 spots. Each spot = name, lat/lon, beach facing (degrees, for offshore/onshore). Add, remove, reorder on the phone.
+- **(built)** Your spots: any number of catalogue spots (multi-select) plus your own pins (name, lat/lon, beach facing in degrees), removable on the phone. No manual ordering: the watch orders them by distance, after the nearest spot. At most 8 in the watch list.
 
 ### Spot source
 
@@ -72,8 +72,8 @@ Round 480×480 AMOLED, black background. One day per screen:
 ### Navigation (proposed)
 
 - Swipe up/down: today → tomorrow → day after.
-- Physical **up/down buttons**: previous/next saved spot (works with wet hands).
-- Tap the spot name: list of saved spots, with "nearest" on top.
+- Physical **up/down buttons**: previous/next spot (works with wet hands). **(built)**
+- Tap the spot name: next spot. **(built; a picker list was dropped for now)**
 - Swipe right: exit (Zepp OS system gesture, can't be reused).
 
 ## 4. Architecture

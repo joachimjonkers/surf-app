@@ -28,7 +28,11 @@ watch (page/)  ──this.request()──▶  phone (app-side/)  ──fetch()�
 - `app-side/forecast.js`: turns the Open-Meteo responses into the small ready-to-draw payload
   (about 1.4 KB for three days). `node tools/forecast-check.mjs <spotId>` prints it for any spot.
 - `app-side/`: the side service. It runs inside the Zepp phone app and does the HTTP calls.
-- `setting/`: the settings page in the Zepp phone app. This is planned, for choosing a spot.
+- `setting/`: the settings page in the Zepp phone app. Pick your spots from the catalogue
+  (multi-select) or add your own (name, coordinates, beach facing). Stored in settings storage.
+- `shared/spotlist.js`: the watch's spot list. The nearest spot first, then your own spots by
+  distance (or in saved order without a GPS fix). Up/down buttons or a tap on the spot name switch
+  spots; the header shows e.g. `2/3`. Each spot's last forecast is cached on the watch.
 - `shared/spots.js`: the built-in spot catalogue (generated, see below). Only the phone side loads it.
 - `shared/geo.js`: distance and nearest-spot lookup.
 - The watch takes one GPS fix per launch and caches it. The phone forecasts the catalogue spot
@@ -95,6 +99,12 @@ npm run preview   # QR code to sideload onto the real watch (needs `zeus login` 
 - Open-Meteo rate limits (600 calls a minute) are shared by everything on this machine, including
   `tools/spots/build.mjs`. While it runs, the app's forecast calls can fail with a rate-limit error.
 - `swipeToIndex({ index })` is 0-based, `getSwiperIndex()` is 1-based.
+- The simulator cannot show the settings page, and the side service's `settings.settingsStorage`
+  is not reachable over CDP. Test the page on the phone with `npm run preview`.
+- Timers (`setTimeout`) can run much later than asked in the simulator (a 4 s timeout fired
+  after 97 s), so don't judge timing there.
+- Two quick edits can trigger two rebuilds of which only the first relaunches the app.
+  `touch page/index.js` forces another relaunch.
 - Open-Meteo's hourly sea level has small wobbles (e.g. +0.08 m mid-ebb at Texel). Tide turns
   closer than 15% of the range are dropped in pairs, smallest first.
 - Use ASCII punctuation in UI strings. The watch fonts may not have glyphs such as `…` or `–`.

@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { SPOTS } from "../../shared/spots.js";
 import { nearestSpots, distanceKm, isValidLocation } from "../../shared/geo.js";
+import { spotList } from "../../shared/spotlist.js";
 
 let failed = 0;
 function check(name, fn) {
@@ -67,6 +68,22 @@ check("isValidLocation rejects missing and 0,0 fixes", () => {
   assert.equal(isValidLocation({}), false);
   assert.equal(isValidLocation({ lat: 0, lon: 0 }), false);
   assert.equal(isValidLocation({ lat: 52.1, lon: 4.3 }), true);
+});
+
+const ids = (l) => l.map((s) => s.id).join(",");
+check("spot list without location: saved order, or the default spot", () => {
+  assert.equal(ids(spotList([], [], null)), "scheveningen");
+  assert.equal(ids(spotList(["zandvoort", "coxos"], [], {})), "zandvoort,coxos");
+});
+check("spot list with location: nearest first, then own spots by distance", () => {
+  const hague = { lat: 52.08, lon: 4.31 };
+  assert.equal(ids(spotList(["coxos", "zandvoort", "bogus"], [], hague)), "scheveningen,zandvoort,coxos");
+  assert.equal(ids(spotList(["scheveningen", "zandvoort"], [], hague)), "scheveningen,zandvoort");
+});
+check("own pin can be the nearest spot; invalid pins are ignored", () => {
+  const pin = { id: "custom-1", name: "Secret", lat: 52.081, lon: 4.311, facing: 300 };
+  const bad = { id: "custom-2", name: "", lat: 99, lon: 4, facing: 0 };
+  assert.equal(ids(spotList([], [pin, bad], { lat: 52.08, lon: 4.31 })), "custom-1");
 });
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
