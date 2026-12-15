@@ -3,7 +3,7 @@ import { log as Logger } from "@zos/utils";
 import { Geolocation } from "@zos/sensor";
 import { localStorage } from "@zos/storage";
 import { setScrollMode, SCROLL_MODE_SWIPER } from "@zos/page";
-import { setPageBrightTime } from "@zos/display";
+import { setPageBrightTime, pauseDropWristScreenOff } from "@zos/display";
 import { onKey, offKey, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK } from "@zos/interaction";
 import { BasePage } from "@zeppos/zml/base-page";
 import { viewDays } from "../shared/view.js";
@@ -57,8 +57,24 @@ const spotKey = (id) => `fc:${id}`; // per spot, for switching
 // Refetch when a new fix is this far from the location the forecast was made for.
 const MOVED_KM = 5;
 // Keep the screen on a bit longer than the system default while the app is open,
-// enough to read the chart. Zepp OS resets it when the page closes.
+// enough to read the chart. Zepp OS resets it when the page closes. Lowering the wrist
+// also turns the screen off, so that is paused for the same time.
 const BRIGHT_MS = 15000;
+
+function keepScreenOn() {
+  const a = setPageBrightTime({ brightTime: BRIGHT_MS });
+  logger.log("screen on", BRIGHT_MS, "brightTime result", a);
+}
+
+// Called once the first screen is drawn: in the simulator (2.1.3) this call breaks the
+// drawing that follows it, so it must not run before or during render().
+function pauseWristDrop() {
+  try {
+    logger.log("dropWrist result", pauseDropWristScreenOff({ duration: BRIGHT_MS }));
+  } catch (e) {
+    logger.log("dropWrist failed", e);
+  }
+}
 
 function readJson(key) {
   try {
@@ -102,7 +118,7 @@ Page(
     },
 
     build() {
-      setPageBrightTime({ brightTime: BRIGHT_MS });
+      keepScreenOn();
       this.state.location = readJson(LOC_KEY);
       const cached = readJson(DATA_KEY);
       if (cached && cached.days) this.render(cached, "");
@@ -116,6 +132,7 @@ Page(
         return false;
       };
       onKey({ callback: this.onKeyHandler });
+      setTimeout(pauseWristDrop, 500);
       // Move the highlight (and NOW values) on when the hour changes while the app is open.
       this.state.tick = setInterval(() => {
         const d = this.state.data;
@@ -334,6 +351,24 @@ Page(
         options: { height: SCREEN, count: view.days.length },
       });
       view.days.forEach((day, i) => this.drawDay(data, view, day, i, i * SCREEN, status));
+      // Day indicator: one PAGE_INDICATOR for the whole swiper, so it stays in place on the
+      // right edge (just outside the chart at x 440) while the days slide past.
+      if (view.days.length > 1) {
+        const DOT = 10;
+        const GAP = 6;
+        const h = view.days.length * DOT + (view.days.length - 1) * GAP;
+        this.add(hmUI.widget.PAGE_INDICATOR, {
+          x: 460,
+          y: Math.round(240 - h / 2),
+          w: DOT,
+          h,
+          horizontal: false,
+          v_space: GAP,
+          align_h: hmUI.align.CENTER_H,
+          select_src: "dot-on.png",
+          unselect_src: "dot-off.png",
+        });
+      }
     },
 
     drawDay(data, view, day, index, oy, status) {
@@ -418,17 +453,6 @@ Page(
       const sx = 240 - (sw + 26) / 2;
       this.add(hmUI.widget.IMG, { x: Math.round(sx), y: oy + 404, src: "sun.png" });
       this.text(sx + 26, oy + 420, day.sun, 16, C.footer, "left", sw + 10);
-
-      // day dots: a vertical column on the right edge, because days change with an up/down swipe
-      const days = view.days.length;
-      for (let d = 0; d < days; d++) {
-        this.add(hmUI.widget.CIRCLE, {
-          center_x: 465, // just outside the chart (x 440), where the edge is still vertical
-          center_y: oy + 240 - ((days - 1) * 16) / 2 + d * 16,
-          radius: 4,
-          color: d === index ? C.accent : C.dotOff,
-        });
-      }
 
       // status (first page only): last update or a refresh problem
       if (index === 0) {
