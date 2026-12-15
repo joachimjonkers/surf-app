@@ -3,13 +3,17 @@ import { log as Logger } from "@zos/utils";
 import { Geolocation } from "@zos/sensor";
 import { localStorage } from "@zos/storage";
 import { setScrollMode, SCROLL_MODE_SWIPER } from "@zos/page";
+import { setPageBrightTime } from "@zos/display";
 import { onKey, offKey, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK } from "@zos/interaction";
 import { BasePage } from "@zeppos/zml/base-page";
+import { viewDays } from "../shared/view.js";
 
 // Chart screen (docs/mockups/chart-v1.png): one 480x480 page per day, swipe up/down.
 // Up/down buttons (or a tap on the spot name) switch between spots: the nearest spot first,
 // then the user's own spots from the phone settings page, by distance.
-// The phone side sends a ready-to-draw payload (see app-side/forecast.js).
+// The phone side sends the forecast (see app-side/forecast.js); the watch decides what "now" is
+// (shared/view.js), so a cached forecast keeps working without the phone: at the beach the
+// highlighted hour, the NOW values and "TODAY" still follow the clock.
 
 const logger = Logger.getLogger("surf");
 
@@ -52,6 +56,9 @@ const DATA_KEY = "lastForecast"; // the nearest spot, shown on launch
 const spotKey = (id) => `fc:${id}`; // per spot, for switching
 // Refetch when a new fix is this far from the location the forecast was made for.
 const MOVED_KM = 5;
+// Keep the screen on a bit longer than the system default while the app is open,
+// enough to read the chart. Zepp OS resets it when the page closes.
+const BRIGHT_MS = 15000;
 
 function readJson(key) {
   try {
@@ -86,12 +93,16 @@ Page(
       location: null, // location the shown forecast was requested for
       data: null,
       spotId: null, // spot asked for; null = the first of the list (nearest)
+      status: "", // status line text from the last refresh ("" = all fine)
+      viewKey: "", // today's date + current column, to redraw when the hour moves on
+      tick: null,
       list: [], // [[id, name], ...] from the last answer
       geo: null,
       onGeo: null,
     },
 
     build() {
+      setPageBrightTime({ brightTime: BRIGHT_MS });
       this.state.location = readJson(LOC_KEY);
       const cached = readJson(DATA_KEY);
       if (cached && cached.days) this.render(cached, "");
@@ -105,11 +116,23 @@ Page(
         return false;
       };
       onKey({ callback: this.onKeyHandler });
+      // Move the highlight (and NOW values) on when the hour changes while the app is open.
+      this.state.tick = setInterval(() => {
+        const d = this.state.data;
+        if (d && this.keyFor(d) !== this.state.viewKey) this.render(d, this.state.status);
+      }, 60000);
     },
 
     onDestroy() {
       this.stopGps();
       offKey();
+      if (this.state.tick) clearInterval(this.state.tick);
+    },
+
+    keyFor(data) {
+      const v = viewDays(data, Date.now());
+      const t = v.days[0];
+      return t ? `${t.date}/${t.nowCol}/${t.hero && t.hero.label}` : "none";
     },
 
     // Move through the spot list; returns true so the button press is not used for scrolling.
@@ -120,7 +143,7 @@ Page(
       const next = list[(Math.max(0, at) + step + list.length) % list.length];
       this.state.spotId = next[0];
       const cached = readJson(spotKey(next[0]));
-      if (cached && cached.days) this.render(cached, "Loading...");
+      if (cached && cached.days) this.render(cached, "LOADING");
       else this.message(`Loading ${next[1]}...`);
       this.loadForecast();
       return true;
@@ -158,15 +181,17 @@ Page(
             setTimeout(() => this.loadForecast(attempt + 1), 1500);
             return;
           }
-          this.failed("Phone not reachable", e && e.message ? e.message : String(e || ""));
+          this.failed("OFFLINE", e && e.message ? e.message : String(e || ""));
         });
     },
 
     // Keep showing cached data when a refresh fails; the status line says why.
+    // No phone in reach is normal at the beach: just "OFFLINE" next to the update time.
     failed(msg, detail) {
       const d = this.state.data;
-      if (d) this.render(d, `${msg}: ${String(detail || "").slice(0, 40)}`);
-      else this.message(msg, detail);
+      const short = msg === "OFFLINE" ? msg : `${msg}: ${String(detail || "").slice(0, 40)}`;
+      if (d) this.render(d, short);
+      else this.message(msg === "OFFLINE" ? "Phone not reachable" : msg, detail);
     },
 
     // One fix per app launch: update the cache, refetch if we moved, then stop GPS.
@@ -295,16 +320,23 @@ Page(
 
     render(data, status) {
       this.state.data = data;
+      this.state.status = status;
+      this.state.viewKey = this.keyFor(data);
       if (data.list && data.list.length) this.state.list = data.list;
+      const view = viewDays(data, Date.now());
+      if (!view.days.length) {
+        this.message("Forecast out of date", "Open the app with your phone nearby to update.");
+        return;
+      }
       this.clear();
       setScrollMode({
         mode: SCROLL_MODE_SWIPER,
-        options: { height: SCREEN, count: data.days.length },
+        options: { height: SCREEN, count: view.days.length },
       });
-      data.days.forEach((day, i) => this.drawDay(data, day, i, i * SCREEN, status));
+      view.days.forEach((day, i) => this.drawDay(data, view, day, i, i * SCREEN, status));
     },
 
-    drawDay(data, day, index, oy, status) {
+    drawDay(data, view, day, index, oy, status) {
       const n = day.h.length;
       const colW = (X1 - X0) / n;
       const cx = (k) => X0 + colW * (k + 0.5);
@@ -388,7 +420,7 @@ Page(
       this.text(sx + 26, oy + 420, day.sun, 16, C.footer, "left", sw + 10);
 
       // day dots: a vertical column on the right edge, because days change with an up/down swipe
-      const days = data.days.length;
+      const days = view.days.length;
       for (let d = 0; d < days; d++) {
         this.add(hmUI.widget.CIRCLE, {
           center_x: 465, // just outside the chart (x 440), where the edge is still vertical
@@ -400,9 +432,11 @@ Page(
 
       // status (first page only): last update or a refresh problem
       if (index === 0) {
-        let line = status || `UPDATED ${data.updated}`;
+        const updated = `UPDATED ${view.updated}`;
+        // Short states (OFFLINE, Loading...) go next to the update time; errors replace it.
+        let line = !status ? updated : status.length <= 12 ? `${status} | ${updated}` : status;
         // Without a GPS fix the list is only the user's own spots, not the nearest one.
-        if (!status && !this.state.location) line += "  |  NO GPS YET";
+        if (!status && !this.state.location) line += " | NO GPS YET";
         this.text(240, oy + 446, line, 14, C.footer, "center", 280);
       }
     },

@@ -3,6 +3,7 @@
 // Usage: node tools/forecast-check.mjs [spotId]   (default: scheveningen)
 import { SPOTS } from "../shared/spots.js";
 import { buildForecast } from "../app-side/forecast.js";
+import { viewDays } from "../shared/view.js";
 
 const id = process.argv[2] || "scheveningen";
 const spot = SPOTS.find((s) => s.id === id);
@@ -15,7 +16,9 @@ const [m, w] = await Promise.all([
 ]);
 const out = buildForecast(m, w, spot, Date.now());
 console.log(`${JSON.stringify(out).length} bytes`);
-for (const d of out.days) {
+const view = viewDays(out, Date.now());
+console.log(`updated ${view.updated}, ${out.days.length} days sent, ${view.days.length} shown`);
+for (const d of view.days) {
   console.log(`${d.title}  ${d.sun}  cols ${d.h.join(",")}  now=${d.nowCol}`);
   console.log(`  waves ${d.w.map((v) => v / 10).join(" ")} m | period ${d.p.join(" ")} s`);
   console.log(`  wind  ${d.k.join(" ")} km/h | class ${d.c.join("")} (0 off, 1 cross, 2 on)`);

@@ -26,7 +26,10 @@ watch (page/)  ──this.request()──▶  phone (app-side/)  ──fetch()�
 - `page/`: the UI on the watch. It cannot reach the internet by itself. One 480x480 page per day
   (today + 2), swiped up/down: wave and wind "now" (today) or daylight ranges, a tide strip with
   high/low times, hourly wave bars coloured by period, wind arrows coloured offshore / cross /
-  onshore. Design: `docs/mockups/chart-v1.png`. The last forecast is cached for instant opening.
+  onshore. Design: `docs/mockups/chart-v1.png`. The last forecast is cached for instant opening
+  and for use without the phone (see "Offline" below).
+- `shared/view.js`: decides on the watch what "now" is for a (possibly cached) forecast:
+  which days to show, "TODAY", the highlighted hour and the NOW values.
 - `app-side/forecast.js`: turns the Open-Meteo responses into the small ready-to-draw payload
   (about 1.4 KB for three days). `node tools/forecast-check.mjs <spotId>` prints it for any spot.
 - `app-side/`: the side service. It runs inside the Zepp phone app and does the HTTP calls.
@@ -37,6 +40,12 @@ watch (page/)  ──this.request()──▶  phone (app-side/)  ──fetch()�
   spots; the header shows e.g. `2/3`. Each spot's last forecast is cached on the watch.
 - `shared/spots.js`: the built-in spot catalogue (generated, see below). Only the phone side loads it.
 - `shared/geo.js`: distance and nearest-spot lookup.
+- Offline: surf spots often have no reception and the phone stays on the beach. The phone
+  sends 4 days with plain dates and times and no "now" in them; the watch works out today, the
+  current hour and the NOW values from its own clock (`shared/view.js`) and redraws when the
+  hour moves on. A forecast fetched yesterday still shows today + 2 days. Without the phone the
+  status line reads `OFFLINE | UPDATED 15 DEC 15:12`. After 4 days the cache runs out and the
+  watch asks for the phone.
 - The watch takes one GPS fix per launch and caches it. The phone forecasts the catalogue spot
   nearest to that fix (Scheveningen until the first fix).
 - Data comes from the [Open-Meteo Marine API](https://open-meteo.com/en/docs/marine-weather-api) (waves and swell) and the Forecast API (wind). Both are free and need no API key.

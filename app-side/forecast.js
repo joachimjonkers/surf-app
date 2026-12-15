@@ -1,33 +1,37 @@
 // Turns raw Open-Meteo responses into the compact payload the watch draws.
 // Pure function, no I/O, so it can be tested in Node (tools/forecast-check.mjs).
 //
-// Payload (all strings ASCII, numbers small ints, to keep the BLE message small):
+// Payload (all strings ASCII, numbers small ints, to keep the BLE message small).
+// Nothing in it depends on "now": the watch works out today, the current hour and the
+// NOW values itself (shared/view.js), so a cached forecast stays right offline.
 // {
-//   spot: "Scheveningen", km: 3 | null, updated: "09:00", maxWave: 15 (dm, shared bar scale),
-//   days: [{
-//     title: "TODAY 15 DEC", sun: "08:45 - 16:30",
+//   spot: "Scheveningen", km: 3 | null, maxWave: 15 (dm, shared bar scale),
+//   at: 1765792800000 (fetch time, epoch ms), tz: 3600 (spot UTC offset, s),
+//   days: [{                     4 days from the fetch date, so a cache from yesterday still has 3
+//     date: "2026-12-15", title: "MON 15 DEC" (the watch swaps in TODAY), sun: "08:45 - 16:30",
 //     h: [9, 10, ...]            column hours (1 h, or 2 h when daylight has more than 10 hours)
 //     w: [13, ...]               wave height, dm
 //     p: [5, ...]                wave period, s
 //     k: [31, ...]               wind, km/h
 //     d: [225, ...]              wind FROM, degrees
+//     g: [45, ...]               gusts, km/h
 //     c: [1, ...]                wind class: 0 offshore, 1 cross-shore, 2 onshore
+//     wd: [250, ...]             wave direction FROM, degrees
 //     tide: [0..100, ...]        water level every half column, scaled to the day's min..max
 //     ev: [["L", "12:16", 0.46, 3], ...]   tide turns in the window: type, time, x 0..1, level 0..100
 //     before: "HIGH 05:58" | null, after: "HIGH 18:30" | null   nearest turns outside the window
-//     nowCol: 0 | -1             column of the current hour (today only)
-//     hero: { label: "NOW", wave: "1.3", per: 5, wdir: "WSW", wind: "17", gust: 29, cls: 1, from: 225 }
+//     sum: { label: "DAYLIGHT", wave: "1.1-1.4", per: 5, wdir: "WSW", wind: "17-29", gust: 41, cls: 1, from: 225 }
 //   }]
 // }
 
-const DAYS = 3;
+import { compass } from "../shared/view.js";
+
+const DAYS = 4;
 // Up to 10 one-hour columns (winter/spring days); longer days switch to 2-hour columns.
 const MAX_COLS = 10;
-const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
-const compass = (deg) => COMPASS[Math.round(deg / 22.5) % 16];
 const angDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 const pad2 = (n) => (n < 10 ? "0" : "") + n;
 const hhmm = (t) => {
@@ -83,10 +87,11 @@ function levelAt(series, t) {
   return a + (b - a) * (t - i);
 }
 
-function dayTitle(isoDate, isToday) {
+// "MON 15 DEC": always three letters first, so the watch can swap in "TODAY".
+function dayTitle(isoDate) {
   const [y, mo, d] = isoDate.split("-").map(Number);
   const wd = WEEKDAYS[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
-  return `${isToday ? "TODAY" : wd} ${d} ${MONTHS[mo - 1]}`;
+  return `${wd} ${d} ${MONTHS[mo - 1]}`;
 }
 
 export function buildForecast(marine, wx, spot, nowMs) {
@@ -97,7 +102,6 @@ export function buildForecast(marine, wx, spot, nowMs) {
   // Spot-local "now" from the API's UTC offset (the phone may be in another zone).
   const local = new Date(nowMs + (wx.utc_offset_seconds || 0) * 1000);
   const todayIso = local.toISOString().slice(0, 10);
-  const nowHour = local.getUTCHours();
   const startDay = Math.max(0, wx.daily.time.indexOf(todayIso));
 
   const turns = tideTurns(level);
@@ -114,7 +118,7 @@ export function buildForecast(marine, wx, spot, nowMs) {
     const cols = [];
     for (let h = first; h <= last && cols.length < MAX_COLS; h += step) cols.push(h);
 
-    const w = [], k = [], d = [], c = [], per = [], gust = [];
+    const w = [], k = [], d = [], c = [], per = [], gust = [], wdeg = [];
     for (const h of cols) {
       const i = base + h;
       w.push(Math.round(mh.wave_height[i] * 10));
@@ -123,6 +127,7 @@ export function buildForecast(marine, wx, spot, nowMs) {
       gust.push(Math.round(wh.wind_gusts_10m[i]));
       d.push(Math.round(wh.wind_direction_10m[i]));
       c.push(windClass(wh.wind_direction_10m[i], spot.facing));
+      wdeg.push(Math.round(mh.wave_direction[i]));
     }
     maxWave = Math.max(maxWave, ...w);
 
@@ -144,50 +149,36 @@ export function buildForecast(marine, wx, spot, nowMs) {
     const next = dayTurns.find((e) => e.t > t1);
     const name = (e) => (e ? `${e.type === "H" ? "HIGH" : "LOW"} ${hhmm(e.t)}` : null);
 
-    const isToday = di === startDay;
-    let hero;
-    if (isToday) {
-      const i = base + nowHour;
-      hero = {
-        label: "NOW",
-        wave: mh.wave_height[i].toFixed(1),
-        per: Math.round(mh.wave_period[i]),
-        wdir: compass(mh.wave_direction[i]),
-        wind: String(Math.round(wh.wind_speed_10m[i])),
-        gust: Math.round(wh.wind_gusts_10m[i]),
-        from: Math.round(wh.wind_direction_10m[i]),
-        cls: windClass(wh.wind_direction_10m[i], spot.facing),
-      };
-    } else {
-      const mid = Math.floor(cols.length / 2);
-      const wLo = (Math.min(...w) / 10).toFixed(1), wHi = (Math.max(...w) / 10).toFixed(1);
-      const kLo = Math.min(...k), kHi = Math.max(...k);
-      hero = {
-        label: "DAYLIGHT",
-        wave: wLo === wHi ? wLo : `${wLo}-${wHi}`,
-        per: Math.round(per[mid]),
-        wdir: compass(mh.wave_direction[base + cols[mid]]),
-        wind: kLo === kHi ? String(kLo) : `${kLo}-${kHi}`,
-        gust: Math.max(...gust),
-        from: d[mid],
-        cls: c[mid],
-      };
-    }
+    // Daylight summary, shown for days other than today.
+    const mid = Math.floor(cols.length / 2);
+    const wLo = (Math.min(...w) / 10).toFixed(1), wHi = (Math.max(...w) / 10).toFixed(1);
+    const kLo = Math.min(...k), kHi = Math.max(...k);
+    const sum = {
+      label: "DAYLIGHT",
+      wave: wLo === wHi ? wLo : `${wLo}-${wHi}`,
+      per: Math.round(per[mid]),
+      wdir: compass(wdeg[mid]),
+      wind: kLo === kHi ? String(kLo) : `${kLo}-${kHi}`,
+      gust: Math.max(...gust),
+      from: d[mid],
+      cls: c[mid],
+    };
 
     days.push({
-      title: dayTitle(wx.daily.time[di], isToday),
+      date: wx.daily.time[di],
+      title: dayTitle(wx.daily.time[di]),
       sun: `${wx.daily.sunrise[di].slice(11)} - ${wx.daily.sunset[di].slice(11)}`,
-      h: cols, w, p: per.map((v) => Math.round(v)), k, d, c, tide, ev,
+      h: cols, w, p: per.map((v) => Math.round(v)), k, g: gust, d, c, wd: wdeg, tide, ev,
       before: name(prev), after: name(next),
-      nowCol: isToday ? cols.findIndex((h) => nowHour >= h - step / 2 && nowHour < h + step / 2) : -1,
-      hero,
+      sum,
     });
   }
 
   return {
     spot: spot.name,
     km: spot.distanceKm == null ? null : spot.distanceKm,
-    updated: pad2(nowHour) + ":" + pad2(local.getUTCMinutes()),
+    at: nowMs,
+    tz: wx.utc_offset_seconds || 0,
     maxWave,
     days,
   };
