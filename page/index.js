@@ -6,7 +6,7 @@ import { setScrollMode, SCROLL_MODE_SWIPER } from "@zos/page";
 import { setPageBrightTime, pauseDropWristScreenOff } from "@zos/display";
 import { onKey, offKey, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK } from "@zos/interaction";
 import { BasePage } from "@zeppos/zml/base-page";
-import { viewDays } from "../shared/view.js";
+import { viewDays, PAYLOAD_VERSION } from "../shared/view.js";
 
 // Chart screen (docs/mockups/chart-v1.png): one 480x480 page per day, swipe up/down.
 // Up/down buttons (or a tap on the spot name) switch between spots: the nearest spot first,
@@ -39,16 +39,18 @@ const CLASS_WORD = ["offshore", "cross-shore", "onshore"];
 const periodColor = (p) => (p < 6 ? 0x5f8ea0 : p < 9 ? 0x3fc1e8 : p < 12 ? 0x2b8cff : 0x7a5cff);
 
 // Chart geometry. The round screen is widest around the middle, so the column grid
-// (tide, bars, hours, wind) sits between y 168 and 384, where it can run from x 40 to 440:
-// at the lowest row (wind numbers, y ~376) the circle still spans x 42..438.
-const X0 = 40;
-const X1 = 440;
+// (tide, bars, hours, wind) sits between y 168 and 383. x 46..434 is the widest that keeps
+// the bottom corners of the current-hour band inside the circle in the first and last column.
+const X0 = 46;
+const X1 = 434;
 const T_TOP = 176; // tide band
 const T_BOT = 216;
 const BASE = 306; // bottom of the wave bars
-const BAR_MAX = 44;
-const BAND_TOP = BASE - BAR_MAX - 30; // current-hour band: from above the tallest bar label...
-const BAND_BOT = BASE + 80; // ...to below the wind number
+const BAR_MAX = 42;
+const BAND_TOP = 240; // current-hour band: from just below the "< HIGH 06:12" labels...
+const BAND_BOT = BASE + 77; // ...to below the wind number
+// Spot name: the circle is only this wide at the top of the letters; longer names scroll.
+const NAME_W = 224;
 
 // Last GPS fix and forecasts, cached so the app opens (and switches spots) instantly.
 const LOC_KEY = "lastLocation";
@@ -83,6 +85,12 @@ function readJson(key) {
   } catch (e) {
     return null;
   }
+}
+
+// A cached forecast, unless it was written by an app version with another payload shape.
+function readForecast(key) {
+  const d = readJson(key);
+  return d && d.v === PAYLOAD_VERSION && d.days ? d : null;
 }
 
 function dmsToDecimal(v) {
@@ -120,8 +128,8 @@ Page(
     build() {
       keepScreenOn();
       this.state.location = readJson(LOC_KEY);
-      const cached = readJson(DATA_KEY);
-      if (cached && cached.days) this.render(cached, "");
+      const cached = readForecast(DATA_KEY);
+      if (cached) this.render(cached, "");
       else this.message("Loading...");
       this.loadForecast();
       this.startGps();
@@ -159,8 +167,8 @@ Page(
       const at = list.findIndex(([id]) => id === (this.state.data && this.state.data.spotId));
       const next = list[(Math.max(0, at) + step + list.length) % list.length];
       this.state.spotId = next[0];
-      const cached = readJson(spotKey(next[0]));
-      if (cached && cached.days) this.render(cached, "LOADING");
+      const cached = readForecast(spotKey(next[0]));
+      if (cached) this.render(cached, "LOADING");
       else this.message(`Loading ${next[1]}...`);
       this.loadForecast();
       return true;
@@ -352,7 +360,7 @@ Page(
       });
       view.days.forEach((day, i) => this.drawDay(data, view, day, i, i * SCREEN, status));
       // Day indicator: one PAGE_INDICATOR for the whole swiper, so it stays in place on the
-      // right edge (just outside the chart at x 440) while the days slide past.
+      // right edge (just outside the chart) while the days slide past.
       if (view.days.length > 1) {
         const DOT = 10;
         const GAP = 6;
@@ -375,10 +383,22 @@ Page(
       const n = day.h.length;
       const colW = (X1 - X0) / n;
       const cx = (k) => X0 + colW * (k + 0.5);
-      const small = n > 8; // 9-10 columns: slightly smaller numbers
+      const small = n > 8; // 9-11 columns: slightly smaller numbers
 
       // header
-      const name = this.text(240, oy + 48, data.spot, 26, C.muted, "center", 360);
+      // text_style NONE = scroll sideways when the text is wider than its box
+      const name = this.add(hmUI.widget.TEXT, {
+        x: 240 - NAME_W / 2,
+        y: oy + 20,
+        w: NAME_W,
+        h: 36,
+        text: data.spot,
+        text_size: 26,
+        color: C.muted,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text_style: hmUI.text_style.NONE,
+      });
       name.addEventListener(hmUI.event.CLICK_UP, () => this.switchSpot(1));
       const parts = [day.title];
       if (data.km != null) parts.push(`${data.km} KM`);
@@ -410,21 +430,21 @@ Page(
       // drawn first so everything sits on top of it, and a marker on the tide curve
       if (day.nowCol >= 0) {
         this.add(hmUI.widget.FILL_RECT, {
-          x: Math.round(X0 + colW * day.nowCol + 2),
+          x: Math.round(X0 + colW * day.nowCol + 1),
           y: oy + BAND_TOP,
-          w: Math.round(colW - 4),
+          w: Math.round(colW - 2),
           h: BAND_BOT - BAND_TOP,
           radius: 10,
           color: C.nowBand,
         });
       }
 
-      this.drawTide(day, oy, day.nowCol >= 0 ? (day.nowCol + 0.5) / n : null);
+      this.drawTide(day, oy, day.nowF);
 
-      // wave bars, one height scale for all days (data.maxWave, dm)
+      // wave bars, one height scale for the days shown (view.maxWave, dm)
       const barW = Math.min(28, Math.round(colW * 0.5));
       for (let k = 0; k < n; k++) {
-        const hgt = Math.max(6, Math.round((day.w[k] / data.maxWave) * BAR_MAX));
+        const hgt = Math.max(6, Math.round((day.w[k] / view.maxWave) * BAR_MAX));
         this.add(hmUI.widget.FILL_RECT, {
           x: Math.round(cx(k) - barW / 2),
           y: oy + BASE - hgt,
@@ -465,7 +485,7 @@ Page(
       }
     },
 
-    // nowF: where the current hour sits on the time axis (0..1), or null on other days.
+    // nowF: where the current time sits on the time axis (0..1), or null on other days.
     drawTide(day, oy, nowF) {
       const pts = day.tide;
       const tx = (f) => X0 + f * (X1 - X0);
@@ -499,7 +519,7 @@ Page(
         canvas.drawCircle({ center_x: px(x), center_y: py(y), radius: 6, color: C.tideDot });
         canvas.drawCircle({ center_x: px(x), center_y: py(y), radius: 3, color: 0x000000 });
         const anchor = x < 110 ? "left" : x > 370 ? "right" : "center";
-        const ax = anchor === "left" ? x - 8 : anchor === "right" ? x + 8 : x;
+        const ax = anchor === "left" ? x - 8 : anchor === "right" ? Math.min(x + 8, X1) : x;
         const label = `${type === "H" ? "HIGH" : "LOW"} ${time}`;
         this.text(ax, oy + (type === "H" ? y + 24 : y - 11), label, 15, C.tideDot, anchor, 120);
       }
@@ -513,8 +533,8 @@ Page(
         canvas.drawCircle({ center_x: x, center_y: y, radius: 7, color: C.white });
         canvas.drawCircle({ center_x: x, center_y: y, radius: 4, color: C.accent });
       }
-      if (day.before) this.text(X0 + 2, oy + T_BOT + 22, `< ${day.before}`, 13, C.tideDim, "left", 130);
-      if (day.after) this.text(X1 - 2, oy + T_BOT + 22, `${day.after} >`, 13, C.tideDim, "right", 130);
+      if (day.before) this.text(X0 + 2, oy + T_BOT + 18, `< ${day.before}`, 13, C.tideDim, "left", 130);
+      if (day.after) this.text(X1 - 2, oy + T_BOT + 18, `${day.after} >`, 13, C.tideDim, "right", 130);
     },
   })
 );

@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { SPOTS } from "../shared/spots.js";
 import { handleGetForecast, forecastUrls, query } from "../app-side/service.js";
 import { viewDays, spotClock } from "../shared/view.js";
+import { buildForecast } from "../app-side/forecast.js";
 
 const quick = process.argv.includes("--quick");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -49,8 +50,10 @@ function assertPayload(answer, label) {
   assert.ok(Array.isArray(d.list) && d.list.length >= 1, `${label}: list`);
   assert.equal(d.list[d.index][0], d.spotId, `${label}: index/list mismatch`);
   for (const day of d.days) {
-    const n = day.h.length;
-    assert.ok(n >= 5 && n <= 10, `${label}: ${n} columns`);
+    const n = day.w.length; // hours
+    const cols = Math.ceil(n / day.step);
+    assert.ok(cols >= 5 && cols <= 11, `${label}: ${cols} columns`);
+    assert.ok(day.tide.every(Number.isFinite), `${label}: tide gaps`);
     for (const k of ["w", "p", "k", "g", "d", "c", "wd"]) assert.equal(day[k].length, n, `${label}: ${k} length`);
     assert.ok(/^\d{4}-\d\d-\d\d$/.test(day.date) && /^[A-Z]{3} /.test(day.title), `${label}: date/title`);
     assert.ok(day.w.every((v) => Number.isInteger(v) && v >= 0), `${label}: wave values ${day.w}`);
@@ -75,25 +78,30 @@ await check("cached forecast follows the clock offline", async () => {
   // A spot-local time on the fetch date at a given hour.
   const day0 = a.days[0];
   const at = (dayIdx, hour) => Date.parse(`${a.days[dayIdx].date}T00:00:00Z`) - a.tz * 1000 + hour * H;
-  const first = day0.h[0];
-  const second = day0.h[1];
+  const first = day0.h0;
 
-  // In daylight: the highlight sits on the current hour's column, NOW values from that column.
-  let v = viewDays(a, at(0, first + 0.25));
-  assert.equal(v.days[0].nowCol, 0);
-  assert.equal(v.days[0].hero.label, "NOW");
-  assert.equal(v.days[0].hero.wind, String(day0.k[0]));
-  v = viewDays(a, at(0, second + 0.25));
-  assert.equal(v.days[0].nowCol, 1, "highlight moved one column on");
-  assert.equal(v.days[0].hero.wind, String(day0.k[1]));
+  // In daylight: highlight, NOW values and tide marker all belong to the clock hour, from the
+  // first to the last minute of it (17:40 is 17, not 18).
+  for (const i of [0, 1, day0.w.length - 1]) {
+    for (const minutes of [0, 3, 40, 59]) {
+      const { days: [t] } = viewDays(a, at(0, first + i + minutes / 60));
+      const col = Math.floor(i / day0.step);
+      assert.equal(t.nowCol, col, `${first + i}:${minutes} column`);
+      assert.ok(t.nowF * t.h.length >= col && t.nowF * t.h.length < col + 1, "tide marker above the band");
+      assert.equal(t.hero.label, "NOW");
+      assert.equal(t.hero.wind, String(day0.k[i]));
+    }
+  }
 
-  // Before sunrise: no highlight, hero = first column, labelled with its hour.
-  v = viewDays(a, at(0, 3));
+  // Before sunrise: no highlight, hero = first hour, labelled with its time. Same after sunset.
+  let v = viewDays(a, at(0, 3));
   assert.equal(v.days[0].nowCol, -1);
+  assert.equal(v.days[0].nowF, null);
   assert.equal(v.days[0].hero.label, `${String(first).padStart(2, "0")}:00`);
+  assert.equal(viewDays(a, at(0, 23.5)).days[0].nowCol, -1);
 
   // Next day, no phone: tomorrow becomes TODAY, three days still shown, update date in the label.
-  v = viewDays(a, at(1, a.days[1].h[2] + 0.1));
+  v = viewDays(a, at(1, a.days[1].h0 + 2 * a.days[1].step + 0.1));
   assert.equal(v.days.length, 3);
   assert.equal(v.days[0].date, a.days[1].date);
   assert.ok(v.days[0].title.startsWith("TODAY"), v.days[0].title);
@@ -102,13 +110,47 @@ await check("cached forecast follows the clock offline", async () => {
   assert.ok(/^\d+ [A-Z]{3} \d\d:\d\d$/.test(v.updated), `updated label ${v.updated}`);
   assert.equal(viewDays(a, a.at).updated, spotClock(a.at, a.tz).hhmm);
 
+  // The bar scale follows the days on screen, not the hidden fourth day.
+  const big = JSON.parse(JSON.stringify(a));
+  big.days[3].w[0] = 90;
+  assert.equal(viewDays(big, a.at).maxWave, viewDays(a, a.at).maxWave);
+
   // Three days later one day is left; after four nothing (the watch then asks for the phone).
   assert.equal(viewDays(a, at(3, 12)).days.length, 1);
   assert.equal(viewDays(a, at(3, 12) + 24 * H).days.length, 0);
+});
 
-  // Cache written by v0.2 (no at/tz): shown as it was.
-  const legacy = { days: [{ title: "TODAY 1 JAN" }], updated: "09:00" };
-  assert.deepEqual(viewDays(legacy, Date.now()), { days: legacy.days, updated: "09:00" });
+// Real data with a made-up sunrise and sunset, to test every season now.
+await check("long and short days: column count, exact NOW hour, payload size", async () => {
+  const spot = { ...SPOTS.find((s) => s.id === "flag-beach"), distanceKm: 10 };
+  const [marine, wx] = await Promise.all(
+    Object.values(forecastUrls(spot)).map(async (url) => JSON.parse((await phoneFetch({ url, method: "GET" })).body))
+  );
+  // [sunrise, sunset, hours per column, columns]
+  for (const [rise, set, step, cols] of [
+    ["08:48", "16:23", 1, 8], // Texel, December
+    ["07:41", "18:01", 1, 11], // Fuerteventura, December: was 2-hour columns, NOW an hour off
+    ["05:17", "22:06", 2, 9], // Texel, June
+    ["05:40", "22:10", 2, 9], // last column runs to midnight
+  ]) {
+    const w = JSON.parse(JSON.stringify(wx));
+    w.daily.sunrise = w.daily.time.map((d) => `${d}T${rise}`);
+    w.daily.sunset = w.daily.time.map((d) => `${d}T${set}`);
+    const tz = w.utc_offset_seconds;
+    const at = (hour) => Date.parse(`${w.daily.time[0]}T00:00:00Z`) - tz * 1000 + hour * 3600e3;
+    const data = buildForecast(marine, w, spot, at(17.05));
+    const label = `${rise}-${set}`;
+    assert.ok(JSON.stringify(data).length < 4000, `${label}: ${JSON.stringify(data).length} bytes`);
+    assert.ok(data.days.every((day) => day.tide.every(Number.isFinite)), `${label}: tide gaps`);
+    for (const hour of [17.05, 17.67]) {
+      const t = viewDays(data, at(hour)).days[0];
+      if (set < "17") { assert.equal(t.nowCol, -1, label); continue; }
+      assert.equal(t.step, step, `${label}: step`);
+      assert.equal(t.h.length, cols, `${label}: columns`);
+      assert.ok(t.h[t.nowCol] <= 17 && t.h[t.nowCol] + step > 17, `${label}: column ${t.h[t.nowCol]}`);
+      assert.equal(t.hero.wind, String(Math.round(wx.hourly.wind_speed_10m[17])), `${label}: NOW wind`);
+    }
+  }
 });
 
 await check("URLs survive the phone's extra encoding unchanged", async () => {

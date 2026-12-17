@@ -80,6 +80,17 @@ the tide graph: it covers that column's bar, hour and wind number, with a margin
 and the tide graph gets its own "now" dot on the curve. Without any GPS fix yet, the status
 line adds "NO GPS YET": the list is then only the user's own spots.
 
+Fixes after the first real use in Fuerteventura (2026-12-17):
+- A column stands for the clock hour(s) it is labelled with (17 = 17:00-17:59, or two hours on
+  long days). The highlight, the NOW values and the tide marker all follow that; before, the
+  time was rounded to the nearest column, so at 17:03 the watch showed 18:00 as NOW.
+- Up to 11 one-hour columns (was 10). The payload is hourly even when the chart has 2-hour
+  columns, so NOW is always this hour. Payload version 2; caches of another version are dropped.
+- The tide marker sits at the exact time, not at the column centre.
+- The band starts below the "< HIGH / LOW >" labels, and the chart runs x 46-434 so the band's
+  corners stay inside the circle. Bars scale to the days shown, not the hidden fourth day.
+- The spot name box is as wide as the circle allows (224 px); longer names scroll.
+
 ### Navigation (proposed)
 
 - Swipe up/down: today → tomorrow → day after.

@@ -5,30 +5,34 @@
 // Nothing in it depends on "now": the watch works out today, the current hour and the
 // NOW values itself (shared/view.js), so a cached forecast stays right offline.
 // {
-//   spot: "Scheveningen", km: 3 | null, maxWave: 15 (dm, shared bar scale),
+//   v: 2,                        payload version; the watch ignores caches of another version
+//   spot: "Scheveningen", km: 3 | null,
 //   at: 1765792800000 (fetch time, epoch ms), tz: 3600 (spot UTC offset, s),
 //   days: [{                     4 days from the fetch date, so a cache from yesterday still has 3
 //     date: "2026-12-15", title: "MON 15 DEC" (the watch swaps in TODAY), sun: "08:45 - 16:30",
-//     h: [9, 10, ...]            column hours (1 h, or 2 h when daylight has more than 10 hours)
+//     h0: 9, step: 1             first hour, and hours per chart column (2 when daylight has
+//                                more than MAX_COLS hours). A column covers h .. h + step.
+//     Hourly from h0, also with 2-hour columns, so the NOW values are always this hour's:
 //     w: [13, ...]               wave height, dm
 //     p: [5, ...]                wave period, s
-//     k: [31, ...]               wind, km/h
-//     d: [225, ...]              wind FROM, degrees
-//     g: [45, ...]               gusts, km/h
-//     c: [1, ...]                wind class: 0 offshore, 1 cross-shore, 2 onshore
 //     wd: [250, ...]             wave direction FROM, degrees
-//     tide: [0..100, ...]        water level every half column, scaled to the day's min..max
+//     k: [31, ...]               wind, km/h
+//     g: [45, ...]               gusts, km/h
+//     d: [225, ...]              wind FROM, degrees
+//     c: [1, ...]                wind class: 0 offshore, 1 cross-shore, 2 onshore
+//     tide: [0..100, ...]        water level every half column over the whole chart width
+//                                (h0 .. end of the last column), scaled to the day's min..max
 //     ev: [["L", "12:16", 0.46, 3], ...]   tide turns in the window: type, time, x 0..1, level 0..100
 //     before: "HIGH 05:58" | null, after: "HIGH 18:30" | null   nearest turns outside the window
 //     sum: { label: "DAYLIGHT", wave: "1.1-1.4", per: 5, wdir: "WSW", wind: "17-29", gust: 41, cls: 1, from: 225 }
 //   }]
 // }
 
-import { compass } from "../shared/view.js";
+import { compass, PAYLOAD_VERSION } from "../shared/view.js";
 
 const DAYS = 4;
-// Up to 10 one-hour columns (winter/spring days); longer days switch to 2-hour columns.
-const MAX_COLS = 10;
+// Up to 11 one-hour columns (winter, also in the Canaries); longer days get 2-hour columns.
+const MAX_COLS = 11;
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -80,6 +84,7 @@ export function tideTurns(series) {
 }
 
 function levelAt(series, t) {
+  t = Math.min(t, series.length - 1); // the last column can end at midnight of the last day
   const i = Math.floor(t);
   const a = series[i], b = series[i + 1];
   if (a == null) return b;
@@ -106,34 +111,34 @@ export function buildForecast(marine, wx, spot, nowMs) {
 
   const turns = tideTurns(level);
   const days = [];
-  let maxWave = 15;
 
   for (let di = startDay; di < Math.min(startDay + DAYS, wx.daily.time.length); di++) {
     const base = di * 24;
     const sr = toHours(wx.daily.sunrise[di]);
     const ss = toHours(wx.daily.sunset[di]);
-    let first = Math.ceil(sr);
+    const first = Math.ceil(sr);
     const last = Math.floor(ss);
     const step = last - first + 1 > MAX_COLS ? 2 : 1;
     const cols = [];
     for (let h = first; h <= last && cols.length < MAX_COLS; h += step) cols.push(h);
 
+    // Hourly values for every hour the columns cover.
+    const end = cols[cols.length - 1] + step;
     const w = [], k = [], d = [], c = [], per = [], gust = [], wdeg = [];
-    for (const h of cols) {
+    for (let h = first; h < Math.min(end, 24); h++) {
       const i = base + h;
       w.push(Math.round(mh.wave_height[i] * 10));
-      per.push(mh.wave_period[i]);
+      per.push(Math.round(mh.wave_period[i]));
       k.push(Math.round(wh.wind_speed_10m[i]));
       gust.push(Math.round(wh.wind_gusts_10m[i]));
       d.push(Math.round(wh.wind_direction_10m[i]));
       c.push(windClass(wh.wind_direction_10m[i], spot.facing));
       wdeg.push(Math.round(mh.wave_direction[i]));
     }
-    maxWave = Math.max(maxWave, ...w);
 
-    // Tide over the window [first - step/2, lastCol + step/2], in hours of this day.
-    const t0 = cols[0] - step / 2;
-    const t1 = cols[cols.length - 1] + step / 2;
+    // Tide over the chart window, in hours of this day: each column covers h .. h + step.
+    const t0 = first;
+    const t1 = end;
     const dayLevels = level.slice(base, base + 24).filter((v) => v != null);
     const lo = Math.min(...dayLevels);
     const hi = Math.max(...dayLevels);
@@ -150,13 +155,13 @@ export function buildForecast(marine, wx, spot, nowMs) {
     const name = (e) => (e ? `${e.type === "H" ? "HIGH" : "LOW"} ${hhmm(e.t)}` : null);
 
     // Daylight summary, shown for days other than today.
-    const mid = Math.floor(cols.length / 2);
+    const mid = Math.floor(w.length / 2);
     const wLo = (Math.min(...w) / 10).toFixed(1), wHi = (Math.max(...w) / 10).toFixed(1);
     const kLo = Math.min(...k), kHi = Math.max(...k);
     const sum = {
       label: "DAYLIGHT",
       wave: wLo === wHi ? wLo : `${wLo}-${wHi}`,
-      per: Math.round(per[mid]),
+      per: per[mid],
       wdir: compass(wdeg[mid]),
       wind: kLo === kHi ? String(kLo) : `${kLo}-${kHi}`,
       gust: Math.max(...gust),
@@ -168,18 +173,18 @@ export function buildForecast(marine, wx, spot, nowMs) {
       date: wx.daily.time[di],
       title: dayTitle(wx.daily.time[di]),
       sun: `${wx.daily.sunrise[di].slice(11)} - ${wx.daily.sunset[di].slice(11)}`,
-      h: cols, w, p: per.map((v) => Math.round(v)), k, g: gust, d, c, wd: wdeg, tide, ev,
+      h0: first, step, w, p: per, wd: wdeg, k, g: gust, d, c, tide, ev,
       before: name(prev), after: name(next),
       sum,
     });
   }
 
   return {
+    v: PAYLOAD_VERSION,
     spot: spot.name,
     km: spot.distanceKm == null ? null : spot.distanceKm,
     at: nowMs,
     tz: wx.utc_offset_seconds || 0,
-    maxWave,
     days,
   };
 }
