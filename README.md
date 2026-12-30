@@ -41,8 +41,8 @@ watch (page/)  ──this.request()──▶  phone (app-side/)  ──fetch()�
 - `setting/`: the settings page in the Zepp phone app. Pick your spots from the catalogue
   (multi-select) or add your own (name, coordinates, beach facing). Stored in settings storage.
 - `shared/spotlist.js`: the watch's spot list. The nearest spot first, then your own spots by
-  distance (or in saved order without a GPS fix). Up/down buttons or a tap on the spot name switch
-  spots; the header shows e.g. `2/3`. Each spot's last forecast is cached on the watch.
+  distance (or in saved order without a GPS fix). Swipe left/right, use the up/down
+  buttons or tap the spot name to switch spots (on the first spot, swiping right leaves the app); the header shows e.g. `2/3`. Each spot's last forecast is cached on the watch.
 - `shared/spots.js`: the built-in spot catalogue (generated, see below). Only the phone side loads it.
 - `shared/geo.js`: distance and nearest-spot lookup.
 - Offline: surf spots often have no reception and the phone stays on the beach. The phone
@@ -67,7 +67,8 @@ watch (page/)  ──this.request()──▶  phone (app-side/)  ──fetch()�
 ## Spot catalogue
 
 `tools/spots/catalogue.src.json` lists the spots: id, name, country, region, lat, lon, and an
-optional 7th value to override the beach facing by hand. Countries: NL, BE, FR, ES, PT, MA.
+optional 7th value to override the beach facing by hand. About 300 spots in 53
+countries; a new country also needs a name in `COUNTRY` in `setting/index.js`.
 
 ```bash
 node tools/spots/build.mjs --reverse   # check every spot, compute facing, write shared/spots.js

@@ -85,6 +85,9 @@ async function reverse(lat, lon) {
   return out;
 }
 
+// OpenStreetMap files these under the country they belong to.
+const TERRITORY = { RE: "FR", PF: "FR", PR: "US" };
+
 const isSea = (e) => e === 0;
 
 const spots = src.map(([id, name, country, region, lat, lon, facingOverride]) => ({
@@ -113,13 +116,14 @@ for (const s of spots) {
   s.facing = s.facingOverride ?? computed;
   s.flags = [];
   if (frac(0.6) === 0 && frac(1.5) === 0) s.flags.push("INLAND");
-  if (frac(0.6) > 0.9) s.flags.push("OFFSHORE");
-  if (count && strength < 0.35) s.flags.push("AMBIGUOUS");
+  // With a facing set by hand these two are settled.
+  if (s.facingOverride == null && frac(0.6) > 0.9) s.flags.push("OFFSHORE");
+  if (s.facingOverride == null && count && strength < 0.35) s.flags.push("AMBIGUOUS");
   if (s.facing == null) s.flags.push("NO-FACING");
   if (doReverse) {
     const rv = await reverse(s.lat, s.lon);
     s.rev = rv;
-    if (rv.cc && rv.cc !== s.country) s.flags.push(`COUNTRY=${rv.cc}`);
+    if (rv.cc && rv.cc !== s.country && TERRITORY[s.country] !== rv.cc) s.flags.push(`COUNTRY=${rv.cc}`);
     process.stdout.write(`\rreverse ${spots.indexOf(s) + 1}/${spots.length}`);
     writeFileSync(CACHE, JSON.stringify(cache));
   }

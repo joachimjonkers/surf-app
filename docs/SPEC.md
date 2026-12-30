@@ -97,7 +97,7 @@ Fixes after the first real use in Fuerteventura (2026-12-17):
 - Swipe up/down: today → tomorrow → day after.
 - Physical **up/down buttons**: previous/next spot (works with wet hands). **(built)**
 - Tap the spot name: next spot. **(built; a picker list was dropped for now)**
-- Swipe right: exit (Zepp OS system gesture, can't be reused).
+- Swipe left/right: next/previous spot. **(decided 2026-12-30)** On the first spot, swipe right keeps the Zepp OS meaning (back, exit). The day on screen stays the same when switching.
 
 ## 4. Architecture
 
@@ -108,7 +108,7 @@ Fixes after the first real use in Fuerteventura (2026-12-17):
 ## 5. Open items
 
 1. Request a SurfMap invite (Joachim), then check Dutch coverage and whether spots have a facing.
-2. ~~Catalogue regions~~: NL, BE, FR, ES, PT, MA (decided 2026-12-15).
+2. ~~Catalogue regions~~: NL, BE, FR, ES, PT, MA (decided 2026-12-15); worldwide since 2026-12-30, picked on the phone in two steps: country, then spot.
 3. Validate Open-Meteo tide times against Rijkswaterstaat for a few days.
 4. ~~Visual mockup~~: docs/mockups/chart-v1.png, approved and built 2026-12-15. Gust label stays short ("g29"), Joachim's preference.
 5. Later: session tracking (`WORKOUT_EXTENSION` app type), not part of v0.2.

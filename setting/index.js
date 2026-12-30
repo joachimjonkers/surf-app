@@ -11,7 +11,20 @@
 import { SPOTS } from "../shared/spots";
 import { SAVED_KEY, CUSTOM_KEY, parseList, validCustom } from "../shared/spotlist";
 
-const COUNTRY = { NL: "Netherlands", BE: "Belgium", FR: "France", ES: "Spain", PT: "Portugal", MA: "Morocco" };
+const COUNTRY = {
+  AR: "Argentina", AU: "Australia", BB: "Barbados", BE: "Belgium", BR: "Brazil", CA: "Canada",
+  CL: "Chile", CN: "China", CR: "Costa Rica", CV: "Cape Verde", DE: "Germany", DK: "Denmark",
+  DO: "Dominican Republic", EC: "Ecuador", ES: "Spain", FJ: "Fiji", FR: "France",
+  GB: "United Kingdom", GH: "Ghana", GT: "Guatemala", ID: "Indonesia", IE: "Ireland",
+  IL: "Israel", IN: "India", IT: "Italy", JP: "Japan", KR: "South Korea", LK: "Sri Lanka",
+  MA: "Morocco", MU: "Mauritius", MV: "Maldives", MX: "Mexico", MY: "Malaysia", MZ: "Mozambique",
+  NI: "Nicaragua", NL: "Netherlands", NO: "Norway", NZ: "New Zealand", PA: "Panama", PE: "Peru",
+  PF: "French Polynesia", PH: "Philippines", PR: "Puerto Rico", PT: "Portugal", RE: "Reunion",
+  SN: "Senegal", SV: "El Salvador", TH: "Thailand", TW: "Taiwan", US: "United States",
+  UY: "Uruguay", VN: "Vietnam", ZA: "South Africa",
+};
+const countryName = (cc) => COUNTRY[cc] || cc;
+const COUNTRY_KEY = "pickCountry"; // the country chosen in the first step of the spot picker
 const MSG_KEY = "settingsMessage";
 const DRAFT = { name: "draftName", lat: "draftLat", lon: "draftLon", facing: "draftFacing" };
 
@@ -93,7 +106,7 @@ AppSettingsPage({
     const ownRows = [
       ...saved.map((id) => {
         const s = byId[id];
-        return row(s.name, `${COUNTRY[s.country]} · ${s.region}`, () => {
+        return row(s.name, `${countryName(s.country)} · ${s.region}`, () => {
           setSaved(saved.filter((x) => x !== id));
           say(`Removed ${s.name}.`);
         });
@@ -106,10 +119,19 @@ AppSettingsPage({
       ),
     ];
 
-    const options = SPOTS.filter((s) => !saved.includes(s.id)).map((s) => ({
-      name: `${s.name} (${COUNTRY[s.country] || s.country}, ${s.region})`,
+    // Spot picker in two steps: first the country, then a spot in it.
+    const perCountry = {};
+    for (const s of SPOTS) perCountry[s.country] = (perCountry[s.country] || 0) + 1;
+    const countryOptions = Object.keys(perCountry)
+      .sort((a, b) => (countryName(a) < countryName(b) ? -1 : 1))
+      .map((cc) => ({ name: `${countryName(cc)} (${perCountry[cc]})`, value: cc }));
+    const stored = storage.getItem(COUNTRY_KEY);
+    const country = perCountry[stored] ? stored : "";
+    const options = SPOTS.filter((s) => s.country === country && !saved.includes(s.id)).map((s) => ({
+      name: `${s.name} (${s.region})`,
       value: s.id,
     }));
+    const picked = (v) => (Array.isArray(v) ? v[v.length - 1] : v); // Select may pass a list
 
     const input = (key, label, placeholder) =>
       TextInput({
@@ -124,7 +146,7 @@ AppSettingsPage({
       Text({ bold: true, style: { display: "block", fontSize: "22px", color: ACCENT } }, "Tideline"),
       Text(
         { paragraph: true, style: { display: "block", fontSize: "13px", color: MUTED, marginTop: "4px" } },
-        "The watch opens on the surf spot nearest to you. Press the up/down buttons (or tap the spot name) to switch to your own spots below, ordered by distance."
+        "The watch opens on the surf spot nearest to you. Swipe left or right (or press the up/down buttons) to switch to your own spots below, ordered by distance."
       ),
 
       message
@@ -137,13 +159,27 @@ AppSettingsPage({
         : Text({ paragraph: true, style: { display: "block", color: MUTED, fontSize: "13px" } }, "None yet. Add spots from the catalogue or your own below."),
 
       Text({ style: H }, "Add a spot from the catalogue"),
-      Text({ style: { display: "block", fontSize: "12px", color: MUTED } }, `${SPOTS.length} spots in NL, BE, FR, ES, PT and MA. Pick one to add it.`),
+      Text(
+        { style: { display: "block", fontSize: "12px", color: MUTED } },
+        `${SPOTS.length} spots in ${countryOptions.length} countries. First pick a country, then a spot.`
+      ),
       Select({
-        label: "Choose a spot",
-        options,
-        value: "",
-        onChange: (v) => addCatalogue(Array.isArray(v) ? v[v.length - 1] : v),
+        label: country ? "Country" : "Choose a country",
+        options: countryOptions,
+        value: country,
+        onChange: (v) => storage.setItem(COUNTRY_KEY, picked(v) || ""),
       }),
+      country && options.length
+        ? Select({
+            label: `Choose a spot in ${countryName(country)}`,
+            options,
+            value: "",
+            onChange: (v) => addCatalogue(picked(v)),
+          })
+        : null,
+      country && !options.length
+        ? Text({ style: { display: "block", fontSize: "13px", color: MUTED } }, `You have added every spot in ${countryName(country)}.`)
+        : null,
 
       Text({ style: H }, "Add your own spot"),
       Text(

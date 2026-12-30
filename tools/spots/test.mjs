@@ -2,6 +2,7 @@
 // Sanity checks for the generated catalogue and the nearest-spot lookup.
 // Usage: node tools/spots/test.mjs
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { SPOTS } from "../../shared/spots.js";
 import { nearestSpots, distanceKm, isValidLocation } from "../../shared/geo.js";
 import { spotList } from "../../shared/spotlist.js";
@@ -30,9 +31,10 @@ check("ids are unique", () => {
   assert.equal(new Set(ids).size, ids.length);
 });
 
-check("only the six requested countries", () => {
-  const cc = new Set(SPOTS.map((s) => s.country));
-  assert.deepEqual([...cc].sort(), ["BE", "ES", "FR", "MA", "NL", "PT"]);
+check("the settings page has a name for every country", () => {
+  const page = readFileSync(new URL("../../setting/index.js", import.meta.url), "utf8");
+  const table = page.slice(page.indexOf("const COUNTRY = {"), page.indexOf("};", page.indexOf("const COUNTRY = {")));
+  for (const cc of new Set(SPOTS.map((s) => s.country))) assert.ok(table.includes(` ${cc}: "`), `no name for ${cc}`);
 });
 
 check("distance Scheveningen -> Zandvoort is about 34 km", () => {
@@ -49,6 +51,11 @@ const cases = [
   ["Lisbon", 38.72, -9.14, ["carcavelos", "caparica"]],
   ["Taghazout village", 30.545, -9.708, ["anchor-point", "panoramas"]],
   ["Ostend station", 51.228, 2.925, ["oostende"]],
+  ["Newquay town", 50.415, -5.08, ["fistral"]],
+  ["Sydney centre", -33.87, 151.21, ["bondi", "manly"]],
+  ["Santa Cruz", 36.974, -122.03, ["steamer-lane"]],
+  ["Florianopolis", -27.6, -48.55, ["joaquina"]],
+  ["Suva (nearest is across the island, not across the date line)", -18.14, 178.44, ["cloudbreak"]],
 ];
 for (const [label, lat, lon, expected] of cases) {
   check(`nearest to ${label} is one of ${expected.join("/")}`, () => {

@@ -4,14 +4,17 @@ import { Geolocation } from "@zos/sensor";
 import { localStorage } from "@zos/storage";
 import { setScrollMode, SCROLL_MODE_SWIPER } from "@zos/page";
 import { setPageBrightTime, pauseDropWristScreenOff } from "@zos/display";
-import { onKey, offKey, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK } from "@zos/interaction";
+import {
+  onKey, offKey, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK,
+  onGesture, offGesture, GESTURE_LEFT, GESTURE_RIGHT,
+} from "@zos/interaction";
 import { BasePage } from "@zeppos/zml/base-page";
 import { viewDays, PAYLOAD_VERSION } from "../shared/view.js";
 import { isFreshFix } from "../shared/geo.js";
 
 // Chart screen (docs/mockups/chart-v1.png): one 480x480 page per day, swipe up/down.
-// Up/down buttons (or a tap on the spot name) switch between spots: the nearest spot first,
-// then the user's own spots from the phone settings page, by distance.
+// Swipe left/right (or the up/down buttons, or a tap on the spot name) to switch between spots:
+// the nearest spot first, then the user's own spots from the phone settings page, by distance.
 // The phone side sends the forecast (see app-side/forecast.js); the watch decides what "now" is
 // (shared/view.js), so a cached forecast keeps working without the phone: at the beach the
 // highlighted hour, the NOW values and "TODAY" still follow the clock.
@@ -119,6 +122,7 @@ Page(
     state: {
       ui: [], // every widget currently on screen, so a redraw can remove them
       location: null, // last GPS fix: { lat, lon, at }
+      pages: 0, // pages the vertical swiper is set up for
       req: 0, // number of the latest forecast request; answers to older ones are dropped
       sentFix: null, // the fix that request was sent with, if it was recent
       data: null,
@@ -146,6 +150,9 @@ Page(
         return false;
       };
       onKey({ callback: this.onKeyHandler });
+      onGesture({
+        callback: (event) => this.onSwipe(event),
+      });
       setTimeout(pauseWristDrop, 500);
       // Move the highlight (and NOW values) on when the hour changes while the app is open.
       this.state.tick = setInterval(() => {
@@ -157,6 +164,7 @@ Page(
     onDestroy() {
       this.stopGps();
       offKey();
+      offGesture();
       if (this.state.tick) clearInterval(this.state.tick);
     },
 
@@ -166,12 +174,25 @@ Page(
       return t ? `${t.date}/${t.nowCol}/${t.hero && t.hero.label}` : "none";
     },
 
-    // Move through the spot list; returns true so the button press is not used for scrolling.
+    // Swipe left: next spot. Swipe right: previous spot, but on the first spot it keeps its
+    // usual meaning in Zepp OS (back, so the app closes). Returning true skips that default.
+    onSwipe(event) {
+      if (event === GESTURE_LEFT) return this.switchSpot(1);
+      if (event === GESTURE_RIGHT && this.spotIndex() > 0) return this.switchSpot(-1);
+      return false;
+    },
+
+    // Position in the spot list of the spot asked for, also while its forecast is still loading.
+    spotIndex() {
+      const id = this.state.spotId || (this.state.data && this.state.data.spotId);
+      return Math.max(0, this.state.list.findIndex((s) => s[0] === id));
+    },
+
+    // Move through the spot list; returns true so the press or swipe has no other effect.
     switchSpot(step) {
       const list = this.state.list;
       if (list.length < 2) return true;
-      const at = list.findIndex(([id]) => id === (this.state.data && this.state.data.spotId));
-      const next = list[(Math.max(0, at) + step + list.length) % list.length];
+      const next = list[(this.spotIndex() + step + list.length) % list.length];
       this.state.spotId = next[0];
       const cached = readForecast(spotKey(next[0]));
       if (cached) this.render(cached, "LOADING");
@@ -334,9 +355,17 @@ Page(
       return groupLeft;
     },
 
+    // One page per day. Setting the scroll mode jumps back to the first page, so only do it when
+    // the number of pages changes: a refresh or another spot then keeps the day on screen.
+    setPages(count) {
+      if (this.state.pages === count) return;
+      this.state.pages = count;
+      setScrollMode({ mode: SCROLL_MODE_SWIPER, options: { height: SCREEN, count } });
+    },
+
     message(msg, detail) {
       this.clear();
-      setScrollMode({ mode: SCROLL_MODE_SWIPER, options: { height: SCREEN, count: 1 } });
+      this.setPages(1);
       this.text(240, 220, msg, 28, C.muted, "center", 400);
       if (detail) {
         this.add(hmUI.widget.TEXT, {
@@ -367,10 +396,7 @@ Page(
         return;
       }
       this.clear();
-      setScrollMode({
-        mode: SCROLL_MODE_SWIPER,
-        options: { height: SCREEN, count: view.days.length },
-      });
+      this.setPages(view.days.length);
       view.days.forEach((day, i) => this.drawDay(data, view, day, i, i * SCREEN, status));
       // Day indicator: one PAGE_INDICATOR for the whole swiper, so it stays in place on the
       // right edge (just outside the chart) while the days slide past.

@@ -136,5 +136,217 @@
 ["panoramas","Panoramas","MA","Taghazout",30.540,-9.705],
 ["banana-point","Banana Point","MA","Tamraght",30.495,-9.670],
 ["mirleft","Mirleft","MA","Sidi Ifni",29.580,-10.040],
-["sidi-ifni","Sidi Ifni","MA","Sidi Ifni",29.380,-10.180]
+["sidi-ifni","Sidi Ifni","MA","Sidi Ifni",29.380,-10.180],
+
+["fistral","Fistral","GB","Cornwall",50.416,-5.101],
+["watergate-bay","Watergate Bay","GB","Cornwall",50.445,-5.045],
+["perranporth","Perranporth","GB","Cornwall",50.352,-5.158],
+["sennen","Sennen Cove","GB","Cornwall",50.081,-5.697],
+["bude","Bude Summerleaze","GB","Cornwall",50.830,-4.553],
+["croyde","Croyde","GB","Devon",51.129,-4.243],
+["saunton","Saunton Sands","GB","Devon",51.112,-4.225],
+["bournemouth","Bournemouth","GB","Dorset",50.715,-1.875],
+["llangennith","Llangennith","GB","Wales",51.592,-4.297],
+["porthcawl","Porthcawl Rest Bay","GB","Wales",51.489,-3.727],
+["freshwater-west","Freshwater West","GB","Wales",51.655,-5.060],
+["saltburn","Saltburn","GB","Yorkshire",54.586,-0.968],
+["tynemouth","Tynemouth Longsands","GB","North East",55.025,-1.425],
+["thurso-east","Thurso East","GB","Scotland",58.602,-3.505],
+["portrush","Portrush East Strand","GB","Northern Ireland",55.205,-6.645],
+
+["bundoran","Bundoran Tullan Strand","IE","Donegal",54.487,-8.268],
+["strandhill","Strandhill","IE","Sligo",54.271,-8.610],
+["easkey","Easkey","IE","Sligo",54.292,-8.960],
+["lahinch","Lahinch","IE","Clare",52.934,-9.348],
+["inchydoney","Inchydoney","IE","Cork",51.597,-8.862,160],
+["tramore","Tramore","IE","Waterford",52.155,-7.135,165],
+
+["klitmoller","Klitmoller","DK","North Jutland",57.042,8.475],
+["hvide-sande","Hvide Sande","DK","West Jutland",56.000,8.110,270],
+
+["westerland","Westerland","DE","Sylt",54.910,8.298],
+["norderney","Norderney","DE","East Frisia",53.715,7.140,330],
+
+["bore","Bore","NO","Jaeren",58.800,5.548],
+["hoddevik","Hoddevik","NO","Stad",62.120,5.150,325],
+["unstad","Unstad","NO","Lofoten",68.269,13.578],
+
+["varazze","Varazze","IT","Liguria",44.357,8.574],
+["levanto","Levanto","IT","Liguria",44.168,9.608],
+["santa-marinella","Santa Marinella","IT","Lazio",42.030,11.870,200],
+["capo-mannu","Capo Mannu","IT","Sardinia",40.035,8.385,290],
+
+["tel-aviv","Tel Aviv Hilton","IL","Tel Aviv",32.089,34.769],
+
+["ngor","Ngor","SN","Dakar",14.753,-17.515],
+
+["ponta-preta","Ponta Preta","CV","Sal",16.604,-22.925],
+
+["busua","Busua","GH","Western Region",4.805,-1.935],
+
+["jeffreys-bay","Jeffreys Bay","ZA","Eastern Cape",-34.032,24.932],
+["nahoon","Nahoon Reef","ZA","Eastern Cape",-32.995,27.950],
+["victoria-bay","Victoria Bay","ZA","Western Cape",-34.005,22.548],
+["muizenberg","Muizenberg","ZA","Cape Town",-34.108,18.470],
+["kommetjie","Kommetjie Long Beach","ZA","Cape Town",-34.137,18.327],
+["big-bay","Big Bay","ZA","Cape Town",-33.795,18.458],
+["elands-bay","Elands Bay","ZA","West Coast",-32.313,18.335],
+["durban","Durban North Beach","ZA","KwaZulu-Natal",-29.848,31.038],
+["ballito","Ballito","ZA","KwaZulu-Natal",-29.540,31.222],
+
+["tofo","Tofo","MZ","Inhambane",-23.855,35.548],
+
+["saint-leu","Saint-Leu","RE","Reunion",-21.165,55.285],
+
+["tamarin","Tamarin Bay","MU","Black River",-20.327,57.377],
+
+["arugam-bay","Arugam Bay","LK","East Coast",6.840,81.838],
+["weligama","Weligama","LK","South Coast",5.972,80.430],
+["hikkaduwa","Hikkaduwa","LK","South Coast",6.138,80.100],
+
+["thulusdhoo","Thulusdhoo Cokes","MV","North Male",4.375,73.650,100],
+
+["varkala","Varkala","IN","Kerala",8.735,76.705],
+
+["kuta","Kuta","ID","Bali",-8.718,115.169],
+["canggu","Canggu Batu Bolong","ID","Bali",-8.660,115.130],
+["uluwatu","Uluwatu","ID","Bali",-8.815,115.088],
+["keramas","Keramas","ID","Bali",-8.598,115.338],
+["medewi","Medewi","ID","Bali",-8.420,114.805],
+["desert-point","Desert Point","ID","Lombok",-8.748,115.826],
+["gerupuk","Gerupuk","ID","Lombok",-8.920,116.350,180],
+["g-land","G-Land","ID","Java",-8.732,114.365,290],
+["krui","Krui","ID","Sumatra",-5.190,103.925,240],
+["lagundri","Lagundri Bay","ID","Nias",0.570,97.735,200],
+["lakey-peak","Lakey Peak","ID","Sumbawa",-8.805,118.375,210],
+
+["kata","Kata Beach","TH","Phuket",7.820,98.297],
+
+["cherating","Cherating","MY","Pahang",4.130,103.395,110],
+
+["my-khe","My Khe","VN","Da Nang",16.060,108.248],
+
+["cloud-9","Cloud 9","PH","Siargao",9.813,126.168,65],
+["la-union","San Juan La Union","PH","Luzon",16.662,120.318,285],
+["baler","Baler Sabang","PH","Luzon",15.760,121.567],
+
+["riyue-bay","Riyue Bay","CN","Hainan",18.620,110.210,145],
+
+["jialeshui","Jialeshui","TW","Kenting",21.992,120.850],
+["wushi","Wushi Harbour","TW","Yilan",24.872,121.840],
+
+["jungmun","Jungmun","KR","Jeju",33.244,126.411],
+["songjeong","Songjeong","KR","Busan",35.178,129.203],
+["yangyang","Yangyang Jukdo","KR","Gangwon",37.970,128.762],
+
+["kugenuma","Kugenuma","JP","Shonan",35.315,139.470],
+["ichinomiya","Ichinomiya","JP","Chiba",35.365,140.390],
+["shirahama","Shirahama","JP","Izu",34.693,138.975],
+["kisakihama","Kisakihama","JP","Miyazaki",31.825,131.455],
+
+["snapper-rocks","Snapper Rocks","AU","Queensland",-28.163,153.550,40],
+["burleigh","Burleigh Heads","AU","Queensland",-28.090,153.457],
+["noosa","Noosa","AU","Queensland",-26.382,153.090],
+["coolum","Coolum","AU","Queensland",-26.528,153.092],
+["byron-bay","Byron Bay The Pass","AU","New South Wales",-28.637,153.628,10],
+["lennox-head","Lennox Head","AU","New South Wales",-28.793,153.595],
+["crescent-head","Crescent Head","AU","New South Wales",-31.187,152.980],
+["merewether","Newcastle Merewether","AU","New South Wales",-32.948,151.758],
+["narrabeen","Narrabeen","AU","Sydney",-33.712,151.302],
+["manly","Manly","AU","Sydney",-33.795,151.290],
+["bondi","Bondi","AU","Sydney",-33.892,151.278],
+["cronulla","Cronulla","AU","Sydney",-34.052,151.158],
+["bells-beach","Bells Beach","AU","Victoria",-38.372,144.282],
+["woolamai","Cape Woolamai","AU","Victoria",-38.548,145.340,215],
+["middleton","Middleton","AU","South Australia",-35.512,138.703],
+["trigg","Trigg","AU","Western Australia",-31.877,115.752],
+["yallingup","Yallingup","AU","Western Australia",-33.640,115.025],
+["margaret-river","Margaret River","AU","Western Australia",-33.974,114.983],
+
+["raglan","Raglan Manu Bay","NZ","Waikato",-37.822,174.812],
+["piha","Piha","NZ","Auckland",-36.955,174.465],
+["mount-maunganui","Mount Maunganui","NZ","Bay of Plenty",-37.632,176.180,35],
+["wainui","Wainui","NZ","Gisborne",-38.690,178.070],
+["fitzroy","Fitzroy","NZ","Taranaki",-39.045,174.105],
+["new-brighton","New Brighton","NZ","Christchurch",-43.507,172.735],
+["st-clair","St Clair","NZ","Dunedin",-45.912,170.490],
+
+["cloudbreak","Cloudbreak","FJ","Tavarua",-17.885,177.185,300],
+
+["teahupoo","Teahupoo","PF","Tahiti",-17.860,-149.255],
+
+["pipeline","Pipeline","US","Hawaii",21.665,-158.053],
+["waikiki","Waikiki","US","Hawaii",21.275,-157.828],
+["hookipa","Hookipa","US","Hawaii",20.935,-156.357],
+["hanalei","Hanalei Bay","US","Hawaii",22.210,-159.505,340],
+["ocean-beach-sf","Ocean Beach SF","US","California",37.760,-122.511],
+["linda-mar","Linda Mar Pacifica","US","California",37.597,-122.503],
+["steamer-lane","Steamer Lane","US","California",36.951,-122.026],
+["pismo-beach","Pismo Beach","US","California",35.138,-120.644],
+["rincon-ca","Rincon Point","US","California",34.373,-119.477],
+["malibu","Malibu","US","California",34.036,-118.678],
+["huntington","Huntington Beach","US","California",33.655,-118.005],
+["trestles","Lower Trestles","US","California",33.382,-117.588],
+["oceanside","Oceanside","US","California",33.193,-117.386],
+["blacks","Blacks Beach","US","California",32.888,-117.253],
+["pacific-city","Pacific City","US","Oregon",45.217,-123.975],
+["westport","Westport","US","Washington",46.888,-124.125],
+["south-padre","South Padre Island","US","Texas",26.110,-97.162,85],
+["sebastian-inlet","Sebastian Inlet","US","Florida",27.862,-80.447,65],
+["cocoa-beach","Cocoa Beach","US","Florida",28.320,-80.607],
+["folly-beach","Folly Beach","US","South Carolina",32.650,-79.935,140],
+["rodanthe","Rodanthe","US","North Carolina",35.590,-75.463,90],
+["virginia-beach","Virginia Beach","US","Virginia",36.830,-75.968],
+["manasquan","Manasquan","US","New Jersey",40.103,-74.033,100],
+["rockaway","Rockaway Beach","US","New York",40.583,-73.815,165],
+["montauk","Montauk Ditch Plains","US","New York",41.038,-71.918],
+["narragansett","Narragansett","US","Rhode Island",41.435,-71.455],
+
+["tofino","Tofino Cox Bay","CA","British Columbia",49.100,-125.875,250],
+["lawrencetown","Lawrencetown","CA","Nova Scotia",44.645,-63.345,160],
+
+["san-miguel","San Miguel","MX","Baja California",31.900,-116.730],
+["cerritos","Cerritos","MX","Baja California Sur",23.330,-110.178],
+["sayulita","Sayulita","MX","Nayarit",20.870,-105.443,310],
+["zicatela","Puerto Escondido Zicatela","MX","Oaxaca",15.850,-97.057],
+
+["el-paredon","El Paredon","GT","Escuintla",13.915,-91.075],
+
+["el-tunco","El Tunco","SV","La Libertad",13.493,-89.383],
+["las-flores","Las Flores","SV","San Miguel",13.172,-88.110],
+
+["popoyo","Popoyo","NI","Rivas",11.460,-86.105],
+
+["tamarindo","Tamarindo","CR","Guanacaste",10.300,-85.842],
+["nosara","Nosara Guiones","CR","Guanacaste",9.940,-85.670],
+["santa-teresa","Santa Teresa","CR","Nicoya",9.645,-85.170],
+["jaco","Playa Hermosa Jaco","CR","Puntarenas",9.565,-84.587],
+["pavones","Pavones","CR","Puntarenas",8.392,-83.140],
+
+["santa-catalina","Santa Catalina","PA","Veraguas",7.630,-81.255],
+
+["soup-bowl","Soup Bowl","BB","Bathsheba",13.213,-59.525,60],
+
+["rincon-pr","Rincon Domes","PR","Puerto Rico",18.365,-67.270],
+
+["encuentro","Playa Encuentro","DO","Cabarete",19.772,-70.437],
+
+["montanita","Montanita","EC","Santa Elena",-1.823,-80.755],
+
+["mancora","Mancora","PE","Piura",-4.108,-81.055],
+["chicama","Chicama","PE","La Libertad",-7.700,-79.448,320],
+["punta-hermosa","Punta Hermosa","PE","Lima",-12.335,-76.828],
+
+["punta-de-lobos","Punta de Lobos","CL","Pichilemu",-34.425,-72.045,315],
+["iquique","Iquique Cavancha","CL","Tarapaca",-20.238,-70.148],
+
+["joaquina","Joaquina","BR","Florianopolis",-27.630,-48.448],
+["maresias","Maresias","BR","Sao Paulo",-23.793,-45.562],
+["arpoador","Arpoador","BR","Rio de Janeiro",-22.990,-43.192,165],
+["itauna","Saquarema Itauna","BR","Rio de Janeiro",-22.937,-42.487,185],
+["itacare","Itacare Tiririca","BR","Bahia",-14.287,-38.983],
+
+["la-pedrera","La Pedrera","UY","Rocha",-34.595,-54.120],
+
+["mar-del-plata","Mar del Plata","AR","Buenos Aires",-38.028,-57.530]
 ]

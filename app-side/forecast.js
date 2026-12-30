@@ -33,6 +33,7 @@ import { compass, PAYLOAD_VERSION } from "../shared/view.js";
 const DAYS = 4;
 // Up to 11 one-hour columns (winter, also in the Canaries); longer days get 2-hour columns.
 const MAX_COLS = 11;
+const MIN_COLS = 5; // very short winter days in the far north
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -99,6 +100,23 @@ function dayTitle(isoDate) {
   return `${wd} ${d} ${MONTHS[mo - 1]}`;
 }
 
+// The hours to chart for one day, and the text for its sun line. Far north (Lofoten) there are
+// days without sunrise (Open-Meteo: 00:00 to 00:00 the same day) or without sunset (00:00 to
+// 00:00 the next day), and days with only an hour or two of light.
+export function dayWindow(sunrise, sunset) {
+  const sr = toHours(sunrise);
+  const ss = toHours(sunset) + (sunset.slice(0, 10) > sunrise.slice(0, 10) ? 24 : 0);
+  if (ss <= sr) return { first: 9, last: 15, sun: "POLAR NIGHT", label: "DAYTIME" };
+  if (ss - sr >= 24) return { first: 4, last: 23, sun: "MIDNIGHT SUN", label: "DAYLIGHT" };
+  let first = Math.ceil(sr);
+  let last = Math.min(23, Math.floor(ss));
+  while (last - first + 1 < MIN_COLS) {
+    if (first > 0) first--;
+    if (last - first + 1 < MIN_COLS && last < 23) last++;
+  }
+  return { first, last, sun: `${sunrise.slice(11)} - ${sunset.slice(11)}`, label: "DAYLIGHT" };
+}
+
 export function buildForecast(marine, wx, spot, nowMs) {
   const mh = marine.hourly;
   const wh = wx.hourly;
@@ -114,10 +132,7 @@ export function buildForecast(marine, wx, spot, nowMs) {
 
   for (let di = startDay; di < Math.min(startDay + DAYS, wx.daily.time.length); di++) {
     const base = di * 24;
-    const sr = toHours(wx.daily.sunrise[di]);
-    const ss = toHours(wx.daily.sunset[di]);
-    const first = Math.ceil(sr);
-    const last = Math.floor(ss);
+    const { first, last, sun, label } = dayWindow(wx.daily.sunrise[di], wx.daily.sunset[di]);
     const step = last - first + 1 > MAX_COLS ? 2 : 1;
     const cols = [];
     for (let h = first; h <= last && cols.length < MAX_COLS; h += step) cols.push(h);
@@ -142,7 +157,8 @@ export function buildForecast(marine, wx, spot, nowMs) {
     const dayLevels = level.slice(base, base + 24).filter((v) => v != null);
     const lo = Math.min(...dayLevels);
     const hi = Math.max(...dayLevels);
-    const scale = (v) => Math.round(((v - lo) / (hi - lo || 1)) * 100);
+    // The chart can end at midnight, where the level may just pass this day's range.
+    const scale = (v) => Math.max(0, Math.min(100, Math.round(((v - lo) / (hi - lo || 1)) * 100)));
     const tide = [];
     for (let t = t0; t <= t1 + 1e-6; t += step / 2) tide.push(scale(levelAt(level, base + t)));
 
@@ -159,7 +175,7 @@ export function buildForecast(marine, wx, spot, nowMs) {
     const wLo = (Math.min(...w) / 10).toFixed(1), wHi = (Math.max(...w) / 10).toFixed(1);
     const kLo = Math.min(...k), kHi = Math.max(...k);
     const sum = {
-      label: "DAYLIGHT",
+      label,
       wave: wLo === wHi ? wLo : `${wLo}-${wHi}`,
       per: per[mid],
       wdir: compass(wdeg[mid]),
@@ -172,7 +188,7 @@ export function buildForecast(marine, wx, spot, nowMs) {
     days.push({
       date: wx.daily.time[di],
       title: dayTitle(wx.daily.time[di]),
-      sun: `${wx.daily.sunrise[di].slice(11)} - ${wx.daily.sunset[di].slice(11)}`,
+      sun,
       h0: first, step, w, p: per, wd: wdeg, k, g: gust, d, c, tide, ev,
       before: name(prev), after: name(next),
       sum,

@@ -7,14 +7,14 @@
 // Then it checks the payload the watch would receive, for every catalogue spot and for the
 // spot-list scenarios (no GPS, saved spots, own pins, switching, unknown spot).
 //
-// Usage: node tools/e2e-phone.mjs            (all 133 spots + scenarios, ~1 minute)
+// Usage: node tools/e2e-phone.mjs            (all spots + scenarios, ~2 minutes)
 //        node tools/e2e-phone.mjs --quick    (scenarios only)
 import assert from "node:assert/strict";
 import { SPOTS } from "../shared/spots.js";
 import { handleGetForecast, forecastUrls, query } from "../app-side/service.js";
 import { IP_URL, ipLocation, resolveLocation } from "../app-side/locate.js";
 import { viewDays } from "../shared/view.js";
-import { buildForecast } from "../app-side/forecast.js";
+import { buildForecast, dayWindow } from "../app-side/forecast.js";
 
 const quick = process.argv.includes("--quick");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -171,6 +171,31 @@ await check("long and short days: column count, exact NOW hour, payload size", a
   }
 });
 
+await check("polar night, midnight sun, very short and very long days", async () => {
+  const D = "2026-12-30", N = "2026-12-31";
+  const win = (a, b) => dayWindow(a, b);
+  assert.deepEqual(win(`${D}T00:00`, `${D}T00:00`), { first: 9, last: 15, sun: "POLAR NIGHT", label: "DAYTIME" });
+  assert.equal(win(`${D}T00:00`, `${N}T00:00`).sun, "MIDNIGHT SUN");
+  const short = win(`${D}T11:40`, `${D}T12:50`); // the first sunrise after polar night
+  assert.equal(short.last - short.first + 1, 5);
+  assert.ok(short.first <= 11 && short.last >= 12);
+  assert.equal(win(`${D}T01:20`, `${N}T00:40`).last, 23); // sun sets after midnight
+  assert.deepEqual([win(`${D}T08:54`, `${D}T16:32`).first, win(`${D}T08:54`, `${D}T16:32`).last], [9, 16]);
+  // Whole payloads, for the watch's limits (columns, tide, size).
+  const spot = { ...SPOTS.find((s) => s.id === "unstad"), distanceKm: 1 };
+  const [marine, wx] = await Promise.all(
+    Object.values(forecastUrls(spot)).map(async (url) => JSON.parse((await phoneFetch({ url, method: "GET" })).body))
+  );
+  for (const [rise, set, next] of [["00:00", "00:00", 0], ["00:00", "00:00", 1], ["11:40", "12:50", 0], ["01:20", "00:40", 1]]) {
+    const w = JSON.parse(JSON.stringify(wx));
+    const plus = (d) => new Date(Date.parse(`${d}T00:00:00Z`) + next * 86400e3).toISOString().slice(0, 10);
+    w.daily.sunrise = w.daily.time.map((d) => `${d}T${rise}`);
+    w.daily.sunset = w.daily.time.map((d) => `${plus(d)}T${set}`);
+    const data = buildForecast(marine, w, spot, Date.now());
+    assertPayload({ ok: true, data: { ...data, spotId: "x", index: 0, list: [["x", "x"]] } }, `${rise}-${set}+${next}`);
+  }
+});
+
 await check("URLs survive the phone's extra encoding unchanged", async () => {
   for (const s of SPOTS) {
     for (const url of Object.values(forecastUrls(s))) assert.equal(phoneRewrite(url), url, url);
@@ -314,7 +339,7 @@ if (!quick) {
       } catch (e) {
         bad.push(e.message);
       }
-      await sleep(120);
+      await sleep(220); // two calls per spot, at most 600 a minute
     }
     assert.equal(bad.length, 0, bad.join("; "));
   });
