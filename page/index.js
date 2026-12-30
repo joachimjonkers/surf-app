@@ -11,6 +11,7 @@ import {
 import { BasePage } from "@zeppos/zml/base-page";
 import { viewDays, PAYLOAD_VERSION } from "../shared/view.js";
 import { isFreshFix } from "../shared/geo.js";
+import { VERSION } from "../shared/version.js";
 
 // Chart screen (docs/mockups/chart-v1.png): one 480x480 page per day, swipe up/down.
 // Swipe left/right (or the up/down buttons, or a tap on the spot name) to switch between spots:
@@ -123,6 +124,7 @@ Page(
       ui: [], // every widget currently on screen, so a redraw can remove them
       location: null, // last GPS fix: { lat, lon, at }
       pages: 0, // pages the vertical swiper is set up for
+      phoneOld: false, // the phone answered with another app version (see shared/version.js)
       req: 0, // number of the latest forecast request; answers to older ones are dropped
       sentFix: null, // the fix that request was sent with, if it was recent
       data: null,
@@ -228,6 +230,7 @@ Page(
           localStorage.setItem(spotKey(data.spotId), json);
           if (data.index === 0) localStorage.setItem(DATA_KEY, json);
           this.state.list = data.list || [];
+          this.state.phoneOld = data.app !== VERSION;
           this.render(data, "");
         })
         .catch((e) => {
@@ -527,6 +530,7 @@ Page(
         if (!status && !data.loc && !this.state.location) line += " | NO GPS YET";
         // The nearest spot may be from before a trip.
         if (!status && data.loc && data.loc.src === "old") line += " | OLD GPS";
+        if (!status && this.state.phoneOld) line += " | OLD PHONE APP";
         this.text(240, oy + 446, line, 14, C.footer, "center", 280);
       }
     },

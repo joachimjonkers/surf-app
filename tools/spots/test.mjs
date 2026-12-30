@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { SPOTS } from "../../shared/spots.js";
 import { nearestSpots, distanceKm, isValidLocation } from "../../shared/geo.js";
 import { spotList } from "../../shared/spotlist.js";
+import { VERSION } from "../../shared/version.js";
 
 let failed = 0;
 function check(name, fn) {
@@ -29,6 +30,11 @@ check("every spot has id, name, country, coordinates and a facing", () => {
 check("ids are unique", () => {
   const ids = SPOTS.map((s) => s.id);
   assert.equal(new Set(ids).size, ids.length);
+});
+
+check("shared/version.js matches app.json", () => {
+  const app = JSON.parse(readFileSync(new URL("../../app.json", import.meta.url), "utf8"));
+  assert.equal(VERSION, app.app.version.name);
 });
 
 check("the settings page has a name for every country", () => {

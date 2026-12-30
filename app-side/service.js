@@ -8,6 +8,7 @@
 // the nearest spot first, then the user's own spots from the settings page, by distance.
 import { SAVED_KEY, CUSTOM_KEY, parseList, spotList } from "../shared/spotlist.js";
 import { buildForecast } from "./forecast.js";
+import { VERSION } from "../shared/version.js";
 import { resolveLocation, phoneOffsetSec } from "./locate.js";
 
 export const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
@@ -93,6 +94,7 @@ export async function handleGetForecast(params, storage, fetchFn, nowMs = Date.n
     const data = await fetchForecast(fetchFn, spot, nowMs);
     data.spotId = spot.id;
     data.index = index;
+    data.app = VERSION;
     data.loc = loc;
     data.ltz = offsetSec; // where the user is, for the "updated" time; data.tz is the spot's
     data.list = list.map((s) => [s.id, s.name]);

@@ -10,6 +10,7 @@
 //   done with the Remove buttons in the list.
 import { SPOTS } from "../shared/spots";
 import { SAVED_KEY, CUSTOM_KEY, parseList, validCustom } from "../shared/spotlist";
+import { VERSION } from "../shared/version";
 
 const COUNTRY = {
   AR: "Argentina", AU: "Australia", BB: "Barbados", BE: "Belgium", BR: "Brazil", CA: "Canada",
@@ -143,7 +144,7 @@ AppSettingsPage({
       });
 
     return View({ style: { padding: "14px 18px 28px" } }, [
-      Text({ bold: true, style: { display: "block", fontSize: "22px", color: ACCENT } }, "Tideline"),
+      Text({ bold: true, style: { display: "block", fontSize: "22px", color: ACCENT } }, `Tideline ${VERSION}`),
       Text(
         { paragraph: true, style: { display: "block", fontSize: "13px", color: MUTED, marginTop: "4px" } },
         "The watch opens on the surf spot nearest to you. Swipe left or right (or press the up/down buttons) to switch to your own spots below, ordered by distance."
