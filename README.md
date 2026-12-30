@@ -87,7 +87,10 @@ country for each spot, to catch coordinates in the wrong town. Results are cache
   In the simulator, open the device download manager, download **Amazfit T-Rex 3** and start it.
   The v2 simulator runs the T-Rex 3 model (firmware v1.0.2) without tun/tap or Reduced Security.
 
-![Surf v0.2 chart screen in the T-Rex 3 simulator (Ribeira d'Ilhas)](docs/simulator-v0.2.png)
+<img src="docs/simulator.png" width="480" alt="Tideline chart screen in the T-Rex 3 simulator (Texel Paal 17)">
+
+*Current version in the T-Rex 3 simulator. The 8402 km is the distance from the simulator's fixed
+GPS position in China.*
 
 ## Daily loop
 
