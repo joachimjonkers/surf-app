@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { SPOTS } from "../shared/spots.js";
 import { handleGetForecast, forecastUrls, query } from "../app-side/service.js";
 import { IP_URL, ipLocation, resolveLocation } from "../app-side/locate.js";
-import { viewDays, spotClock } from "../shared/view.js";
+import { viewDays } from "../shared/view.js";
 import { buildForecast } from "../app-side/forecast.js";
 
 const quick = process.argv.includes("--quick");
@@ -109,7 +109,6 @@ await check("cached forecast follows the clock offline", async () => {
   assert.equal(v.days[0].nowCol, 2);
   assert.equal(v.days[1].hero.label, "DAYLIGHT");
   assert.ok(/^\d+ [A-Z]{3} \d\d:\d\d$/.test(v.updated), `updated label ${v.updated}`);
-  assert.equal(viewDays(a, a.at).updated, spotClock(a.at, a.tz).hhmm);
 
   // The bar scale follows the days on screen, not the hidden fourth day.
   const big = JSON.parse(JSON.stringify(a));
@@ -119,6 +118,24 @@ await check("cached forecast follows the clock offline", async () => {
   // Three days later one day is left; after four nothing (the watch then asks for the phone).
   assert.equal(viewDays(a, at(3, 12)).days.length, 1);
   assert.equal(viewDays(a, at(3, 12) + 24 * H).days.length, 0);
+});
+
+await check("updated time is in the user's time zone, NOW and TODAY in the spot's", async () => {
+  // In Belgium (UTC+1), looking at Fuerteventura (UTC+0).
+  const r = await handleGetForecast(
+    { lat: 51.21, lon: 4.43, ageMin: 0, spotId: "famara" },
+    memoryStorage({ savedSpots: JSON.stringify(["famara"]) }), phoneFetch, Date.now(), 3600
+  );
+  const d = assertPayload(r, "famara");
+  assert.equal(d.ltz, 3600);
+  const at = Date.parse(`${d.days[0].date}T12:20:00Z`);
+  const here = { ...d, at, tz: 0 };
+  const v = viewDays(here, at);
+  assert.equal(v.updated, "13:20");
+  assert.equal(v.days[0].h[v.days[0].nowCol], 12 - ((12 - v.days[0].h0) % v.days[0].step));
+  assert.equal(viewDays({ ...here, ltz: undefined }, at).updated, "12:20"); // cached by an older version
+  // Past midnight at home, still the same day at the spot.
+  assert.match(viewDays(here, at + 11 * 3600e3).updated, /^\d+ [A-Z]{3} 13:20$/);
 });
 
 // Real data with a made-up sunrise and sunset, to test every season now.

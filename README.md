@@ -121,7 +121,9 @@ npm run preview   # QR code to sideload onto the real watch (needs `zeus login` 
   The page retries the request up to 3 times.
 - Every file change inside the project triggers a rebuild and relaunches the app, so keep
   scratch files outside the project.
-- The "Updated" time is the spot's local time (Open-Meteo `timezone=auto`).
+- The "Updated" time is in the phone's time zone, sent along with the forecast (`ltz`). Everything
+  else (hours, tides, sunrise, NOW) is in the spot's local time (Open-Meteo `timezone=auto`).
+- The simulator's watch clock runs in UTC, so it cannot show time zone bugs in watch code.
 
 - The simulator has no GPS setting. Its fixed position is 34.05 N, 118.25 E (eastern China),
   so in the simulator the nearest catalogue spot is Texel Paal 17 at about 8,400 km. The page

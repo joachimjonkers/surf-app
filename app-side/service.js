@@ -8,7 +8,7 @@
 // the nearest spot first, then the user's own spots from the settings page, by distance.
 import { SAVED_KEY, CUSTOM_KEY, parseList, spotList } from "../shared/spotlist.js";
 import { buildForecast } from "./forecast.js";
-import { resolveLocation } from "./locate.js";
+import { resolveLocation, phoneOffsetSec } from "./locate.js";
 
 export const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
 export const WEATHER_URL = "https://api.open-meteo.com/v1/forecast";
@@ -78,7 +78,7 @@ async function fetchForecast(fetchFn, spot, nowMs) {
 
 // storage: { getItem(key) } (settings.settingsStorage on the phone).
 // Resolves to { ok: true, data } or { ok: false, error } — never rejects.
-export async function handleGetForecast(params, storage, fetchFn, nowMs = Date.now(), offsetSec = undefined) {
+export async function handleGetForecast(params, storage, fetchFn, nowMs = Date.now(), offsetSec = phoneOffsetSec(nowMs)) {
   params = params || {};
   const loc = await resolveLocation(params, fetchFn, nowMs, offsetSec);
   let list, index, spot;
@@ -94,6 +94,7 @@ export async function handleGetForecast(params, storage, fetchFn, nowMs = Date.n
     data.spotId = spot.id;
     data.index = index;
     data.loc = loc;
+    data.ltz = offsetSec; // where the user is, for the "updated" time; data.tz is the spot's
     data.list = list.map((s) => [s.id, s.name]);
     return { ok: true, data };
   } catch (e) {

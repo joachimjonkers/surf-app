@@ -25,6 +25,17 @@ export function spotClock(ms, tz) {
   };
 }
 
+// When the forecast was fetched, in the user's own time zone (ltz, from the phone): it is
+// compared with the time on the wrist. Everything else on the screen is about the spot and uses
+// the spot's time. Forecasts cached by older versions have no ltz.
+function updatedLabel(data, nowMs) {
+  const tz = data.ltz == null ? data.tz : data.ltz;
+  const at = spotClock(data.at, tz);
+  if (at.date === spotClock(nowMs, tz).date) return at.hhmm;
+  const [, mo, d] = at.date.split("-").map(Number);
+  return `${d} ${MONTHS[mo - 1]} ${at.hhmm}`;
+}
+
 // Hero values for one hour (index into the hourly arrays). Label "NOW" for the current hour.
 function hourHero(day, i, isNow) {
   return {
@@ -53,9 +64,7 @@ function columns(day) {
 // chart's x axis (0..1), or null. Both follow the clock hour: 17:40 belongs to 17, not 18.
 export function viewDays(data, nowMs, count = SHOW_DAYS) {
   const now = spotClock(nowMs, data.tz);
-  const fetched = spotClock(data.at, data.tz);
-  const [, mo, d] = fetched.date.split("-").map(Number);
-  const updated = fetched.date === now.date ? fetched.hhmm : `${d} ${MONTHS[mo - 1]} ${fetched.hhmm}`;
+  const updated = updatedLabel(data, nowMs);
 
   const shown = data.days.filter((day) => day.date >= now.date).slice(0, count);
   const maxWave = Math.max(MIN_WAVE_SCALE, ...shown.map((day) => Math.max(...day.w)));

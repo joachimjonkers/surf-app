@@ -10,7 +10,8 @@ export const IP_URL = "https://ipwho.is/?fields=success,latitude,longitude,timez
 export const SAME_AREA_KM = 100;
 const TIMEOUT_MS = 4000;
 
-const phoneOffsetSec = (nowMs) => -new Date(nowMs).getTimezoneOffset() * 60;
+// The phone's UTC offset in seconds, e.g. 3600 for Belgium in winter.
+export const phoneOffsetSec = (nowMs) => -new Date(nowMs).getTimezoneOffset() * 60;
 
 function withTimeout(promise, ms) {
   return new Promise((resolve, reject) => {
