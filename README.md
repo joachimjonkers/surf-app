@@ -5,14 +5,15 @@ Zepp OS app for the Amazfit T-Rex 3.
 Surf forecast on the wrist.
 
 > [!NOTE]
-> **Only tested on the Amazfit T-Rex 3** (480 x 480, round). It may not work or display correctly on
-> other Amazfit / Zepp OS watches.
+> **Only tested on the Amazfit T-Rex 3** (480 x 480, round). The app is built
+> for every round 480 x 480 Zepp OS watch with API_LEVEL 4.0 or higher (such as the T-Rex 3 Pro 48 mm
+> and Balance 2) and should work there too. It does not install on other screen sizes.
 
 ## Target device
 
 | | |
 |---|---|
-| Watch | Amazfit T-Rex 3 (not Pro) |
+| Watch | Amazfit T-Rex 3; other round 480 × 480 watches should work but are untested |
 | Screen | 480 × 480, round |
 | Zepp OS | 4.5 per the docs. Zeus's live device list (Dec 2026) says 6.0 / API 5.0 ("Matterhorn") |
 | API_LEVEL used | **4.0** (`minVersion` in `app.json`), so the app also runs on older firmware |
@@ -96,10 +97,7 @@ country for each spot, to catch coordinates in the wrong town. Results are cache
   In the simulator, open the device download manager, download **Amazfit T-Rex 3** and start it.
   The v2 simulator runs the T-Rex 3 model (firmware v1.0.2) without tun/tap or Reduced Security.
 
-<img src="docs/simulator.png" width="480" alt="Tideline chart screen in the T-Rex 3 simulator (Texel Paal 17)">
-
-*Current version in the T-Rex 3 simulator. The 8402 km is the distance from the simulator's fixed
-GPS position in China.*
+<img src="docs/simulator.png" width="480" alt="Tideline chart screen in the T-Rex 3 simulator (Ribeira d'Ilhas)">
 
 ## Daily loop
 
@@ -165,6 +163,12 @@ npm run preview   # QR code to sideload onto the real watch (needs `zeus login` 
 - Session tracking later: Zeus offers a `WORKOUT_EXTENSION` app type
   (`zeus create --appType WORKOUT_EXTENSION`), which may be the route for adding surf to the
   watch's workout tracking. Check this before building it.
+
+## Data and privacy
+
+[Weather data by Open-Meteo.com](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)),
+rounded and combined by Tideline. Open-Meteo's free API is for non-commercial use.
+See [PRIVACY.md](PRIVACY.md) for what the app does with your location.
 
 ## License
 

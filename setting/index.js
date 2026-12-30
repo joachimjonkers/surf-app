@@ -85,6 +85,11 @@ AppSettingsPage({
         ]
       );
 
+    const link = (label, source) =>
+      View({ style: { padding: "4px 0" } }, [
+        Link({ source }, [Text({ style: { fontSize: "13px", color: ACCENT } }, label)]),
+      ]);
+
     const ownRows = [
       ...saved.map((id) => {
         const s = byId[id];
@@ -155,6 +160,16 @@ AppSettingsPage({
         style: { marginTop: "10px", borderRadius: "20px", background: ACCENT },
         onClick: addCustom,
       }),
+
+      // Attribution required by Open-Meteo and its model providers (https://open-meteo.com/en/licence).
+      Text({ style: H }, "Data and privacy"),
+      link("Weather data by Open-Meteo.com", "https://open-meteo.com/"),
+      Text(
+        { paragraph: true, style: { display: "block", fontSize: "12px", color: MUTED } },
+        "Waves, tides and wind, rounded and combined by Tideline. Based on models from Météo-France and Copernicus Marine, ECMWF, DWD, NOAA and other national weather services."
+      ),
+      link("Data licence: CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"),
+      link("Privacy statement", "https://github.com/joachimjonkers/tideline/blob/main/PRIVACY.md"),
     ].filter(Boolean));
   },
 });

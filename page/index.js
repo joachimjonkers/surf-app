@@ -499,6 +499,8 @@ Page(
         if (!status && data.loc && data.loc.src === "old") line += " | OLD GPS";
         this.text(240, oy + 446, line, 14, C.footer, "center", 280);
       }
+      // Required by Open-Meteo's licence (CC BY 4.0); the links are on the phone settings page.
+      this.text(240, oy + 463, "OPEN-METEO.COM", 11, C.muted, "center", 170);
     },
 
     // nowF: where the current time sits on the time axis (0..1), or null on other days.
