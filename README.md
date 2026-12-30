@@ -142,7 +142,8 @@ npm run preview   # QR code to sideload onto the real watch (needs `zeus login` 
   through the chart with `cannot read property 'id' of undefined`. Open the app again.
 - After an update the Zepp phone app can keep showing an old settings page, even after removing and
   reinstalling the app (seen 2026-12-30 with 1.1.1; the package itself was right). It is stored per
-  `appId`: the same build with another `appId` showed the new page (iPhone, sideloaded). To test
+  `appId`: the same build with another `appId` showed the new page (iPhone, sideloaded). A plain update
+  (1.1.4 to 1.1.5, same `appId`) did not refresh it either. Not known yet for installs from the store. To test
   settings changes on a phone, preview a copy of the project with a fresh `appId`. The settings page
   title shows its version, and the watch adds `OLD PHONE APP` when the phone service is another
   version. Raise `shared/version.js` together with `app.json`.
