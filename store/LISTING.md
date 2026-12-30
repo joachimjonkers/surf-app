@@ -1,4 +1,4 @@
-# Zepp store listing: Tideline 1.1.2
+# Zepp store listing: Tideline 1.1.3
 
 Submit at https://console.zepp.com → Application → Tideline → fill in the release page.
 
@@ -9,7 +9,7 @@ Submit at https://console.zepp.com → Application → Tideline → fill in the 
 | Service category / classification | General / Utilities |
 | Price | Free |
 | Distribution | Global |
-| Package | `Tideline-1.1.2-upload.zab` in this folder (a copy of the `zeus build` output; not in git). Do not use a .zab made by `zeus preview`: it only covers one watch |
+| Package | `Tideline-1.1.3-upload.zab` in this folder (a copy of the `zeus build` output; not in git). Do not use a .zab made by `zeus preview`: it only covers one watch |
 | Version and devices | filled in from the package |
 | Language | English (en-US) |
 | Icon | `icon-240.png` |

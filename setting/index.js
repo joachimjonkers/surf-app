@@ -5,9 +5,8 @@
 // Notes from testing in the simulator (2026-12-15):
 // - build() only re-runs when settingsStorage changes, so anything that must show on screen
 //   (draft form values, messages) is kept in storage, not in this.state.
-// - The multi-select Select does not show already-saved values as checked, so picking from it
-//   replaced the saved list. Adding is therefore a single-select that appends; removing is
-//   done with the Remove buttons in the list.
+// - Select ignores its value unless it has a settingsKey, and on a real iPhone choosing an option
+//   closed the page (2026-12-30), so the spot picker uses buttons.
 import { SPOTS } from "../shared/spots";
 import { SAVED_KEY, CUSTOM_KEY, parseList, validCustom } from "../shared/spotlist";
 import { VERSION } from "../shared/version";
@@ -53,13 +52,6 @@ AppSettingsPage({
     const setSaved = (ids) => storage.setItem(SAVED_KEY, JSON.stringify(ids));
     const setCustoms = (list) => storage.setItem(CUSTOM_KEY, JSON.stringify(list));
     const say = (msg) => storage.setItem(MSG_KEY, msg);
-
-    const addCatalogue = (id) => {
-      if (!id || !byId[id]) return;
-      if (saved.includes(id)) return say(`${byId[id].name} is already in your spots.`);
-      setSaved([...saved, id]);
-      say(`Added ${byId[id].name}.`);
-    };
 
     const addCustom = () => {
       const spot = {
@@ -120,19 +112,40 @@ AppSettingsPage({
       ),
     ];
 
-    // Spot picker in two steps: first the country, then a spot in it.
+    // Spot picker in two steps: tap a country, then tap its spots to add them. Plain buttons, not
+    // Select: on a real iPhone, choosing a country in a Select closed the whole settings page.
     const perCountry = {};
     for (const s of SPOTS) perCountry[s.country] = (perCountry[s.country] || 0) + 1;
-    const countryOptions = Object.keys(perCountry)
-      .sort((a, b) => (countryName(a) < countryName(b) ? -1 : 1))
-      .map((cc) => ({ name: `${countryName(cc)} (${perCountry[cc]})`, value: cc }));
+    const countries = Object.keys(perCountry).sort((a, b) => (countryName(a) < countryName(b) ? -1 : 1));
     const stored = storage.getItem(COUNTRY_KEY);
     const country = perCountry[stored] ? stored : "";
-    const options = SPOTS.filter((s) => s.country === country && !saved.includes(s.id)).map((s) => ({
-      name: `${s.name} (${s.region})`,
-      value: s.id,
-    }));
-    const picked = (v) => (Array.isArray(v) ? v[v.length - 1] : v); // Select may pass a list
+    const setCountry = (cc) => storage.setItem(COUNTRY_KEY, cc);
+
+    const chip = (label, onClick, on) =>
+      Button({
+        label,
+        style: {
+          fontSize: "13px", borderRadius: "16px", padding: "4px 12px", margin: "0 8px 8px 0", boxShadow: "none",
+          background: on ? "#cdebee" : "#e9eef0", color: on ? "#075e67" : "#1b2a33",
+        },
+        onClick,
+      });
+    const chips = (list) =>
+      View({ style: { display: "flex", flexDirection: "row", flexWrap: "wrap", marginTop: "10px" } }, list);
+
+    const picker = country
+      ? [
+          chips([chip("< All countries", () => setCountry(""))]),
+          Text({ bold: true, style: { display: "block", fontSize: "15px" } }, countryName(country)),
+          chips(
+            SPOTS.filter((s) => s.country === country).map((s) =>
+              saved.includes(s.id)
+                ? chip(`${s.name} (added)`, () => setSaved(saved.filter((x) => x !== s.id)), true)
+                : chip(`+ ${s.name}`, () => setSaved([...saved, s.id]))
+            )
+          ),
+        ]
+      : [chips(countries.map((cc) => chip(`${countryName(cc)} (${perCountry[cc]})`, () => setCountry(cc))))];
 
     const input = (key, label, placeholder) =>
       TextInput({
@@ -142,6 +155,23 @@ AppSettingsPage({
         subStyle: { color: "#1b2a33" },
         onChange: (v) => storage.setItem(DRAFT[key], String(v)),
       });
+
+    const yours = [
+      Text({ style: H }, `Your spots (${ownRows.length})`),
+      ownRows.length
+        ? View({}, ownRows)
+        : Text({ paragraph: true, style: { display: "block", color: MUTED, fontSize: "13px" } }, "None yet. Add spots from the catalogue or your own below."),
+    ];
+    const catalogue = [
+      Text({ style: H }, "Add a spot from the catalogue"),
+      Text(
+        { style: { display: "block", fontSize: "12px", color: MUTED } },
+        country
+          ? "Tap a spot to add it, or tap it again to remove it."
+          : `${SPOTS.length} spots in ${countries.length} countries. Tap a country to see its spots.`
+      ),
+      ...picker,
+    ];
 
     return View({ style: { padding: "14px 18px 28px" } }, [
       Text({ bold: true, style: { display: "block", fontSize: "22px", color: ACCENT } }, `Tideline ${VERSION}`),
@@ -154,33 +184,8 @@ AppSettingsPage({
         ? Text({ paragraph: true, style: { display: "block", fontSize: "13px", color: ACCENT, marginTop: "10px" } }, message)
         : null,
 
-      Text({ style: H }, `Your spots (${ownRows.length})`),
-      ownRows.length
-        ? View({}, ownRows)
-        : Text({ paragraph: true, style: { display: "block", color: MUTED, fontSize: "13px" } }, "None yet. Add spots from the catalogue or your own below."),
-
-      Text({ style: H }, "Add a spot from the catalogue"),
-      Text(
-        { style: { display: "block", fontSize: "12px", color: MUTED } },
-        `${SPOTS.length} spots in ${countryOptions.length} countries. First pick a country, then a spot.`
-      ),
-      Select({
-        label: country ? "Country" : "Choose a country",
-        options: countryOptions,
-        value: country,
-        onChange: (v) => storage.setItem(COUNTRY_KEY, picked(v) || ""),
-      }),
-      country && options.length
-        ? Select({
-            label: `Choose a spot in ${countryName(country)}`,
-            options,
-            value: "",
-            onChange: (v) => addCatalogue(picked(v)),
-          })
-        : null,
-      country && !options.length
-        ? Text({ style: { display: "block", fontSize: "13px", color: MUTED } }, `You have added every spot in ${countryName(country)}.`)
-        : null,
+      // With a country open, its spots come first: adding one then does not move the buttons.
+      ...(country ? [...catalogue, ...yours] : [...yours, ...catalogue]),
 
       Text({ style: H }, "Add your own spot"),
       Text(
