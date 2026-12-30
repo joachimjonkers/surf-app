@@ -4,6 +4,10 @@ Zepp OS app for the Amazfit T-Rex 3. (The repo and folder are still called `surf
 
 Surf forecast on the wrist. Session tracking may follow later.
 
+> [!NOTE]
+> **Only tested on the Amazfit T-Rex 3** (480 x 480, round). It may not work or display correctly on
+> other Amazfit / Zepp OS watches, including the T-Rex 3 Pro.
+
 ## Target device
 
 | | |
