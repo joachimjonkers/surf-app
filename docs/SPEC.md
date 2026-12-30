@@ -7,6 +7,7 @@ Status: draft, 2026-12-15. Built as of 2026-12-15: the chart screen (section 3),
 - **(decided)** The watch opens on the spot **nearest to you**, and you can switch to your other saved spots on the watch.
 - **(decided)** Spots are picked and managed **on the phone**, in the app's settings page inside the Zepp app (Zepp OS *Settings App*, synced to the watch through the side service).
 - **(built)** Nearest = watch GPS (`@zos/sensor` Geolocation, needs `device:os.geolocation`). The last fix is cached, so opening the app never waits on a cold GPS start; it refreshes in the background.
+- **(decided 2026-12-30)** A fix older than 12 hours is checked against a rough location from the phone's internet address (ipwho.is), after the watch kept showing Fuerteventura back in Belgium. Zepp OS offers no access to the phone's own location.
 - **(built)** Your spots: any number of catalogue spots (multi-select) plus your own pins (name, lat/lon, beach facing in degrees), removable on the phone. No manual ordering: the watch orders them by distance, after the nearest spot. At most 8 in the watch list.
 
 ### Spot source

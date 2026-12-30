@@ -1,5 +1,5 @@
 // Distance and nearest-spot helpers. Pure functions, used by the phone side service
-// (and by tools/spots tests). Kept out of the watch bundle on purpose.
+// (and by tools/spots tests). The watch only uses isFreshFix.
 
 const R_KM = 6371;
 const rad = (d) => (d * Math.PI) / 180;
@@ -32,3 +32,7 @@ export function isValidLocation(loc) {
     !(loc.lat === 0 && loc.lon === 0)
   );
 }
+
+// A GPS fix older than this may be from before a trip (see app-side/locate.js).
+export const MAX_FIX_AGE_MIN = 12 * 60;
+export const isFreshFix = (ageMin) => Number.isFinite(ageMin) && ageMin >= 0 && ageMin <= MAX_FIX_AGE_MIN;

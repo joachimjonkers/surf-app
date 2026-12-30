@@ -12,6 +12,7 @@
 import assert from "node:assert/strict";
 import { SPOTS } from "../shared/spots.js";
 import { handleGetForecast, forecastUrls, query } from "../app-side/service.js";
+import { IP_URL, ipLocation, resolveLocation } from "../app-side/locate.js";
 import { viewDays, spotClock } from "../shared/view.js";
 import { buildForecast } from "../app-side/forecast.js";
 
@@ -72,7 +73,7 @@ function assertPayload(answer, label) {
 // The watch keeps a cached forecast and redraws it from the clock (shared/view.js).
 await check("cached forecast follows the clock offline", async () => {
   const a = assertPayload(
-    await handleGetForecast({ lat: 52.08, lon: 4.27 }, memoryStorage(), phoneFetch), "cache"
+    await handleGetForecast({ lat: 52.08, lon: 4.27, ageMin: 0 }, memoryStorage(), phoneFetch), "cache"
   );
   const H = 3600e3;
   // A spot-local time on the fetch date at a given hour.
@@ -170,13 +171,25 @@ await check("query() still encodes unsafe characters", async () => {
   assert.equal(query({ a: "x y/z", b: "1,2" }), "a=x%20y%2Fz&b=1,2");
 });
 
-await check("no GPS, nothing saved: Scheveningen", async () => {
-  const d = assertPayload(await handleGetForecast({}, memoryStorage(), phoneFetch), "no-gps");
+// Open-Meteo for real, the IP lookup faked. ip: { lat, lon, offset } or null (lookup down).
+const ipFetch = (ip, calls = []) => async (opts) => {
+  if (opts.url !== IP_URL) return phoneFetch(opts);
+  calls.push(opts.url);
+  if (!ip) throw new Error("lookup down");
+  const body = { success: true, latitude: ip.lat, longitude: ip.lon, timezone: { offset: ip.offset } };
+  return { status: 200, body: JSON.stringify(body) };
+};
+const CET = 3600;
+const antwerp = { lat: 51.21, lon: 4.435, offset: CET };
+const fuerteventura = { lat: 28.7, lon: -13.93 };
+
+await check("no GPS, no lookup, nothing saved: Scheveningen", async () => {
+  const d = assertPayload(await handleGetForecast({}, memoryStorage(), ipFetch(null)), "no-gps");
   assert.equal(d.spotId, "scheveningen");
   assert.equal(d.km, null);
 });
 
-const hague = { lat: 52.08, lon: 4.31 };
+const hague = { lat: 52.08, lon: 4.31, ageMin: 5 };
 const saved = memoryStorage({
   savedSpots: JSON.stringify(["coxos", "zandvoort", "famara"]),
   customSpots: JSON.stringify([{ id: "custom-1", name: "Secret reef", lat: 52.2, lon: 4.38, facing: 300 }]),
@@ -218,11 +231,66 @@ await check("network failure gives a labelled error", async () => {
   assert.match(r.error, /^(waves|wind) fetch: offline/);
 });
 
+// ---------- rough location (app-side/locate.js) ----------
+
+await check("back home with an old fix from Fuerteventura: rough location wins", async () => {
+  for (const ageMin of [13 * 60, 13 * 24 * 60, undefined, -5]) {
+    const r = await handleGetForecast(
+      { ...fuerteventura, ageMin }, memoryStorage(), ipFetch(antwerp), Date.now(), CET
+    );
+    const d = assertPayload(r, `age ${ageMin}`);
+    assert.equal(d.spotId, "zoutelande");
+    assert.equal(d.loc.src, "ip");
+  }
+});
+
+await check("recent fix: used as is, no lookup", async () => {
+  const calls = [];
+  const loc = await resolveLocation({ ...fuerteventura, ageMin: 60 }, ipFetch(antwerp, calls), Date.now(), CET);
+  assert.deepEqual(loc, { ...fuerteventura, src: "gps" });
+  assert.equal(calls.length, 0);
+});
+
+await check("old fix in the same area as the rough location: keep the precise fix", async () => {
+  const loc = await resolveLocation({ lat: 51.35, lon: 3.28, ageMin: 5000 }, ipFetch(antwerp), Date.now(), CET);
+  assert.deepEqual(loc, { lat: 51.35, lon: 3.28, src: "gps" });
+});
+
+await check("no fix at all: rough location", async () => {
+  assert.equal((await resolveLocation({}, ipFetch(antwerp), Date.now(), CET)).src, "ip");
+});
+
+await check("roaming in the Canaries, address in Belgium: time zone differs, lookup ignored", async () => {
+  const old = { ...fuerteventura, ageMin: 5000 };
+  assert.deepEqual(await resolveLocation(old, ipFetch(antwerp), Date.now(), 0), { ...fuerteventura, src: "old" });
+  assert.equal(await resolveLocation({}, ipFetch(antwerp), Date.now(), 0), null);
+});
+
+await check("lookup down or answering nonsense: old fix, marked as old", async () => {
+  const old = { ...fuerteventura, ageMin: 5000 };
+  const bodies = ["<html>", '{"success":false}', "null", '{"success":true}'];
+  const fetches = [ipFetch(null), ...bodies.map((body) => async () => ({ status: 200, body }))];
+  for (const f of fetches) assert.equal((await resolveLocation(old, f, Date.now(), CET)).src, "old");
+});
+
+await check("lookup that never answers does not block the forecast", async () => {
+  const t = Date.now();
+  assert.equal(await ipLocation(() => new Promise(() => {}), t, CET), null);
+  assert.ok(Date.now() - t < 6000);
+});
+
+await check("live lookup answers through the phone's URL encoding", async () => {
+  assert.equal(phoneRewrite(IP_URL), IP_URL);
+  const { body } = await phoneFetch({ url: IP_URL, method: "GET" });
+  const b = JSON.parse(body);
+  assert.ok(b.success && Number.isFinite(b.latitude) && Number.isInteger(b.timezone.offset), body);
+});
+
 if (!quick) {
   await check(`every catalogue spot (${SPOTS.length}), GPS at the spot`, async () => {
     const bad = [];
     for (const s of SPOTS) {
-      const r = await handleGetForecast({ lat: s.lat, lon: s.lon }, memoryStorage(), phoneFetch);
+      const r = await handleGetForecast({ lat: s.lat, lon: s.lon, ageMin: 0 }, memoryStorage(), phoneFetch);
       try {
         const d = assertPayload(r, s.id);
         assert.equal(d.spotId, s.id, `nearest to ${s.id} is ${d.spotId}`);

@@ -7,6 +7,7 @@ import { setPageBrightTime, pauseDropWristScreenOff } from "@zos/display";
 import { onKey, offKey, KEY_UP, KEY_DOWN, KEY_EVENT_CLICK } from "@zos/interaction";
 import { BasePage } from "@zeppos/zml/base-page";
 import { viewDays, PAYLOAD_VERSION } from "../shared/view.js";
+import { isFreshFix } from "../shared/geo.js";
 
 // Chart screen (docs/mockups/chart-v1.png): one 480x480 page per day, swipe up/down.
 // Up/down buttons (or a tap on the spot name) switch between spots: the nearest spot first,
@@ -93,6 +94,9 @@ function readForecast(key) {
   return d && d.v === PAYLOAD_VERSION && d.days ? d : null;
 }
 
+// Age of a GPS fix in minutes; undefined for fixes saved before the time was stored.
+const fixAge = (loc) => (loc && loc.at ? Math.round((Date.now() - loc.at) / 60000) : undefined);
+
 function dmsToDecimal(v) {
   if (typeof v === "number") return v;
   if (!v || typeof v.degrees !== "number") return null;
@@ -114,7 +118,9 @@ Page(
   BasePage({
     state: {
       ui: [], // every widget currently on screen, so a redraw can remove them
-      location: null, // location the shown forecast was requested for
+      location: null, // last GPS fix: { lat, lon, at }
+      req: 0, // number of the latest forecast request; answers to older ones are dropped
+      sentFix: null, // the fix that request was sent with, if it was recent
       data: null,
       spotId: null, // spot asked for; null = the first of the list (nearest)
       status: "", // status line text from the last refresh ("" = all fine)
@@ -177,21 +183,24 @@ Page(
     // ---------- data ----------
 
     loadForecast(attempt = 1) {
+      const req = ++this.state.req;
       const loc = this.state.location;
+      const ageMin = fixAge(loc);
+      this.state.sentFix = isFreshFix(ageMin) ? loc : null;
       const wanted = this.state.spotId;
       this.request({
         method: "GET_FORECAST",
-        params: { ...(loc ? { lat: loc.lat, lon: loc.lon } : {}), spotId: wanted },
+        params: { ...(loc ? { lat: loc.lat, lon: loc.lon, ageMin } : {}), spotId: wanted },
       })
         .then((res) => {
+          // A newer request (another spot, or a GPS fix) replaced this one.
+          if (this.state.req !== req) return;
           if (!res || !res.ok) {
             logger.log("forecast error", res && res.error);
             this.failed("No data from phone", (res && res.error) || "empty answer");
             return;
           }
           const data = res.data;
-          // The user may have switched again while this request was underway.
-          if (this.state.spotId !== wanted) return;
           const json = JSON.stringify(data);
           localStorage.setItem(spotKey(data.spotId), json);
           if (data.index === 0) localStorage.setItem(DATA_KEY, json);
@@ -200,10 +209,13 @@ Page(
         })
         .catch((e) => {
           logger.log("request failed", e);
+          if (this.state.req !== req) return;
           // Right after launch the BLE link to the phone may not be up yet
           // ("ble disconnect"), so retry a couple of times before giving up.
           if (attempt < 3) {
-            setTimeout(() => this.loadForecast(attempt + 1), 1500);
+            setTimeout(() => {
+              if (this.state.req === req) this.loadForecast(attempt + 1);
+            }, 1500);
             return;
           }
           this.failed("OFFLINE", e && e.message ? e.message : String(e || ""));
@@ -219,7 +231,8 @@ Page(
       else this.message(msg === "OFFLINE" ? "Phone not reachable" : msg, detail);
     },
 
-    // One fix per app launch: update the cache, refetch if we moved, then stop GPS.
+    // One fix per app launch: update the cache, refetch if the forecast was asked for with an
+    // old fix or another place, then stop GPS.
     startGps() {
       const geo = new Geolocation();
       const onGeo = () => {
@@ -229,10 +242,11 @@ Page(
         const lat = dmsToDecimal(geo.getLatitude({ format: "DMS" }));
         const lon = dmsToDecimal(geo.getLongitude({ format: "DMS" }));
         if (lat == null || lon == null) return;
-        const fix = { lat, lon };
+        const fix = { lat, lon, at: Date.now() };
         logger.log("gps fix", lat, lon);
         localStorage.setItem(LOC_KEY, JSON.stringify(fix));
-        const prev = this.state.location;
+        const { sentFix, data, location: prev } = this.state;
+        const shown = (data && data.loc) || prev;
         this.state.location = fix;
         // Ignore further callbacks now, and stop the sensor outside its own callback:
         // the app hung in the simulator after a stop() from inside the callback.
@@ -240,10 +254,9 @@ Page(
         setTimeout(() => {
           geo.offChange(onGeo);
           geo.stop();
-          if (!prev || approxKm(prev, fix) > MOVED_KM) {
-            this.state.spotId = null; // new place: start again from the nearest spot
-            this.loadForecast();
-          }
+          // new place: start again from the nearest spot
+          if (!shown || approxKm(shown, fix) > MOVED_KM) this.state.spotId = null;
+          if (!sentFix || approxKm(sentFix, fix) > MOVED_KM) this.loadForecast();
         }, 0);
       };
       this.state.geo = geo;
@@ -401,7 +414,8 @@ Page(
       });
       name.addEventListener(hmUI.event.CLICK_UP, () => this.switchSpot(1));
       const parts = [day.title];
-      if (data.km != null) parts.push(`${data.km} KM`);
+      const rough = data.loc && data.loc.src === "ip"; // from the internet address, not GPS
+      if (data.km != null) parts.push(`${rough ? "~" : ""}${data.km} KM`);
       const count = (data.list || []).length;
       if (count > 1) parts.push(`${(data.index || 0) + 1}/${count}`);
       this.text(240, oy + 72, parts.join("  |  "), 16, C.title, "center", 400);
@@ -480,7 +494,9 @@ Page(
         // Short states (OFFLINE, Loading...) go next to the update time; errors replace it.
         let line = !status ? updated : status.length <= 12 ? `${status} | ${updated}` : status;
         // Without a GPS fix the list is only the user's own spots, not the nearest one.
-        if (!status && !this.state.location) line += " | NO GPS YET";
+        if (!status && !data.loc && !this.state.location) line += " | NO GPS YET";
+        // The nearest spot may be from before a trip.
+        if (!status && data.loc && data.loc.src === "old") line += " | OLD GPS";
         this.text(240, oy + 446, line, 14, C.footer, "center", 280);
       }
     },

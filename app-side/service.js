@@ -1,11 +1,14 @@
 // The phone side's request handling, kept free of Zepp globals so it can be tested in Node
 // (tools/e2e-phone.mjs) with a fetch that behaves like the real Zepp phone app.
 //
-// The watch asks: this.request({ method: "GET_FORECAST", params: { lat, lon, spotId } }).
+// The watch asks: this.request({ method: "GET_FORECAST", params: { lat, lon, ageMin, spotId } }),
+// with its last GPS fix and how old that is. An old fix is checked against a rough location
+// (locate.js); data.loc says which location was used.
 // The answer is the forecast for spotId (or the first spot of the list) plus the list itself:
 // the nearest spot first, then the user's own spots from the settings page, by distance.
 import { SAVED_KEY, CUSTOM_KEY, parseList, spotList } from "../shared/spotlist.js";
 import { buildForecast } from "./forecast.js";
+import { resolveLocation } from "./locate.js";
 
 export const MARINE_URL = "https://marine-api.open-meteo.com/v1/marine";
 export const WEATHER_URL = "https://api.open-meteo.com/v1/forecast";
@@ -75,11 +78,12 @@ async function fetchForecast(fetchFn, spot, nowMs) {
 
 // storage: { getItem(key) } (settings.settingsStorage on the phone).
 // Resolves to { ok: true, data } or { ok: false, error } — never rejects.
-export async function handleGetForecast(params, storage, fetchFn, nowMs = Date.now()) {
+export async function handleGetForecast(params, storage, fetchFn, nowMs = Date.now(), offsetSec = undefined) {
   params = params || {};
+  const loc = await resolveLocation(params, fetchFn, nowMs, offsetSec);
   let list, index, spot;
   try {
-    list = spotList(parseList(storage.getItem(SAVED_KEY)), parseList(storage.getItem(CUSTOM_KEY)), params);
+    list = spotList(parseList(storage.getItem(SAVED_KEY)), parseList(storage.getItem(CUSTOM_KEY)), loc);
     index = Math.max(0, list.findIndex((s) => s.id === params.spotId));
     spot = list[index];
   } catch (e) {
@@ -89,6 +93,7 @@ export async function handleGetForecast(params, storage, fetchFn, nowMs = Date.n
     const data = await fetchForecast(fetchFn, spot, nowMs);
     data.spotId = spot.id;
     data.index = index;
+    data.loc = loc;
     data.list = list.map((s) => [s.id, s.name]);
     return { ok: true, data };
   } catch (e) {

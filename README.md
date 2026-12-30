@@ -50,8 +50,17 @@ watch (page/)  ──this.request()──▶  phone (app-side/)  ──fetch()�
   hour moves on. A forecast fetched yesterday still shows today + 2 days. Without the phone the
   status line reads `OFFLINE | UPDATED 15 DEC 15:12`. After 4 days the cache runs out and the
   watch asks for the phone.
-- The watch takes one GPS fix per launch and caches it. The phone forecasts the catalogue spot
-  nearest to that fix (Scheveningen until the first fix).
+- Location: the watch tries for one GPS fix per launch and caches it with its time. A fix of up to
+  12 hours old picks the nearest spot. With an older one (or none) the phone looks up a rough
+  location from its internet address (`app-side/locate.js`), and GPS takes over when it gets a fix.
+  - `~74 KM` in the header means the rough location was used. An old fix within 100 km of it is
+    kept, because it is more precise. `OLD GPS` means the lookup failed, so the spot may be from
+    before a trip.
+  - The lookup is ignored when its time zone differs from the phone's (roaming data and VPNs often
+    surface in another country). It cannot catch this between countries in the same time zone.
+  - Privacy: the lookup is a request to [ipwho.is](https://ipwhois.io), which sees the phone's IP
+    address. The forecast requests to Open-Meteo carry the coordinates of the spot, not yours.
+  - Without any location: your first saved spot, or Scheveningen.
 - Data comes from the [Open-Meteo Marine API](https://open-meteo.com/en/docs/marine-weather-api) (waves and swell) and the Forecast API (wind). Both are free and need no API key.
 
 ## Spot catalogue
@@ -126,6 +135,8 @@ npm run preview   # QR code to sideload onto the real watch (needs `zeus login` 
   parameters unencoded (`,` stays `,`). Encoded commas arrived as `%252C` and Open-Meteo
   answered "Cannot initialize SurfacePressureAndHeightVariable". The simulator does not
   double-encode, so this only failed on a real phone.
+- On a cold start the simulator can load the page twice, and the second load can stop halfway
+  through the chart with `cannot read property 'id' of undefined`. Open the app again.
 - `swipeToIndex({ index })` is 0-based, `getSwiperIndex()` is 1-based.
 - The settings page runs in the simulator: select the app under Apps, then press **Settings**
   in the top bar. It opens an "app-settings" window whose storage is shared with the side
