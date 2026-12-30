@@ -9,14 +9,24 @@ Submit at https://console.zepp.com → Application → Tideline → fill in the 
 | Service category / classification | General / Utilities |
 | Price | Free |
 | Distribution | Global |
-| Package | `Tideline-1.1.4-upload.zab` in this folder (a copy of the `zeus build` output; not in git). Do not use a .zab made by `zeus preview`: it only covers one watch |
+| Package | Built from a clean copy, see below. Do not use a .zab made by `zeus preview`: it only covers one watch |
 | Version and devices | filled in from the package |
 | Language | English (en-US) |
 | Icon | `icon-240.png` |
 | Screenshots | `screenshot-1-today.png`, `screenshot-2-tomorrow.png`, `screenshot-3-onshore.png` |
-| Preview image | `preview-1280x720.png` (Zepp's guide gives no size; resize if the console asks) |
 | Permissions | location, local storage, device information |
 | Third-party SDK | `@zeppos/zml` 0.0.38, Zepp's own library, for messages between watch and phone |
+
+Submitted: 1.1.4 on 30 December 2026 (review takes 1-5 working days).
+
+## Building the package
+
+`zeus build` puts every file of the project folder in the .zab, also untracked ones and earlier
+packages (1.1.4 grew to 10 MB that way). Build from a clean export instead:
+
+```bash
+mkdir -p /tmp/tideline && git archive HEAD ':!store' ':!docs' ':!tools' | tar -x -C /tmp/tideline && cp -R node_modules /tmp/tideline/ && cd /tmp/tideline && zeus build
+```
 
 ## App profile (short)
 
