@@ -1,6 +1,6 @@
 # Tideline — Amazfit Surf Forecast
 
-Zepp OS app for the Amazfit T-Rex 3. (The repo and folder are still called `surf-app`.)
+Zepp OS app for the Amazfit T-Rex 3.
 
 Surf forecast on the wrist. Session tracking may follow later.
 
@@ -149,3 +149,7 @@ npm run preview   # QR code to sideload onto the real watch (needs `zeus login` 
 - Session tracking later: Zeus offers a `WORKOUT_EXTENSION` app type
   (`zeus create --appType WORKOUT_EXTENSION`), which may be the route for adding surf to the
   watch's workout tracking. Check this before building it.
+
+## License
+
+[MIT](LICENSE)

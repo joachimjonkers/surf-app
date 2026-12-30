@@ -20,7 +20,7 @@ const root = join(here, "..", "..");
 const SRC = join(here, "catalogue.src.json");
 const CACHE = join(here, ".cache.json");
 const OUT = join(root, "shared", "spots.js");
-const UA = "surf-app-catalogue-check/0.1 (personal project)";
+const UA = "tideline-catalogue-check/0.1 (personal project)";
 
 // Open-Meteo counts every coordinate as one call (600/min, 10,000/day), so the ring is kept small.
 const BEARINGS = Array.from({ length: 16 }, (_, i) => i * 22.5);

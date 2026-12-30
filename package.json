@@ -9,7 +9,7 @@
     "preview": "zeus preview"
   },
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "devDependencies": {
     "@zeppos/device-types": "^3.0.0"
   },
