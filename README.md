@@ -155,7 +155,7 @@ npm run preview   # QR code to sideload onto the real watch (needs `zeus login` 
 - `appId` 1141671 is registered in the Zepp developer console (console.zepp.com) as
   "Tideline - Surf Forecast" (registered 2026-12-15, status "Ready for Submission"; nothing
   submitted to the store). The console limits app names to 30 characters.
-- App icon: `assets/common.r/icon.png` (248 px), from `docs/icon/tideline.svg`, a spiral wave
+- App icon: `assets/common.w480-r/icon.png` (248 px), from `docs/icon/tideline.svg`, a spiral wave
   built from circles (`docs/icon/spiral-colours.build.mjs`, colourway V5).
 - The template's npm install fails when it runs inside `zeus create`, because of the space in the
   "Project X" path. Run `npm install` by hand afterwards.

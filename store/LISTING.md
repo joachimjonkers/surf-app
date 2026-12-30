@@ -9,7 +9,7 @@ Submit at https://console.zepp.com → Application → Tideline → fill in the 
 | Category | Sports or weather, whichever the list offers |
 | Price | Free |
 | Countries | Netherlands, Belgium, France, Spain, Portugal, Morocco (where the built-in spots are); more is fine, users can add their own spots |
-| Package | `dist/STORE-UPLOAD-Tideline-1.0.0.zab` (a copy of the `zeus build` output; not in git). Do not use a .zab made by `zeus preview`: it only covers one watch |
+| Package | `Tideline-1.0.0-upload.zab` in this folder (a copy of the `zeus build` output; not in git). Do not use a .zab made by `zeus preview`: it only covers one watch |
 | Version and devices | filled in from the package |
 | Language | English (en-US) |
 | Icon | `icon-240.png` |
