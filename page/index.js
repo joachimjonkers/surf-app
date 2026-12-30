@@ -174,11 +174,13 @@ Page(
       return t ? `${t.date}/${t.nowCol}/${t.hero && t.hero.label}` : "none";
     },
 
-    // Swipe left: next spot. Swipe right: previous spot, but on the first spot it keeps its
-    // usual meaning in Zepp OS (back, so the app closes). Returning true skips that default.
+    // The spots are a carousel: swipe left for the next one, right for the previous one, around
+    // both ends. Returning true skips the Zepp OS default (right = back, closes the app); with
+    // only one spot there is nothing to switch, so then the default stays.
     onSwipe(event) {
+      if (this.state.list.length < 2) return false;
       if (event === GESTURE_LEFT) return this.switchSpot(1);
-      if (event === GESTURE_RIGHT && this.spotIndex() > 0) return this.switchSpot(-1);
+      if (event === GESTURE_RIGHT) return this.switchSpot(-1);
       return false;
     },
 
@@ -389,7 +391,9 @@ Page(
       this.state.data = data;
       this.state.status = status;
       this.state.viewKey = this.keyFor(data);
-      if (data.list && data.list.length) this.state.list = data.list;
+      // The order comes from the phone's latest answer. A cached forecast has the order from when
+      // it was fetched, maybe on another trip, so it only counts right after launch.
+      if (!this.state.list.length) this.state.list = data.list || [];
       const view = viewDays(data, Date.now());
       if (!view.days.length) {
         this.message("Forecast out of date", "Open the app with your phone nearby to update.");
@@ -442,8 +446,8 @@ Page(
       const parts = [day.title];
       const rough = data.loc && data.loc.src === "ip"; // from the internet address, not GPS
       if (data.km != null) parts.push(`${rough ? "~" : ""}${data.km} KM`);
-      const count = (data.list || []).length;
-      if (count > 1) parts.push(`${(data.index || 0) + 1}/${count}`);
+      const count = this.state.list.length;
+      if (count > 1) parts.push(`${this.spotIndex() + 1}/${count}`);
       this.text(240, oy + 72, parts.join("  |  "), 16, C.title, "center", 400);
 
       // hero: waves left, wind right

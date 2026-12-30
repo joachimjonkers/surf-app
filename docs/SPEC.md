@@ -97,7 +97,7 @@ Fixes after the first real use in Fuerteventura (2026-12-17):
 - Swipe up/down: today → tomorrow → day after.
 - Physical **up/down buttons**: previous/next spot (works with wet hands). **(built)**
 - Tap the spot name: next spot. **(built; a picker list was dropped for now)**
-- Swipe left/right: next/previous spot. **(decided 2026-12-30)** On the first spot, swipe right keeps the Zepp OS meaning (back, exit). The day on screen stays the same when switching.
+- Swipe left/right: next/previous spot. **(decided 2026-12-30)** A carousel in both directions; the app is left with the back button. The day on screen stays the same when switching.
 
 ## 4. Architecture
 

@@ -42,7 +42,8 @@ watch (page/)  ──this.request()──▶  phone (app-side/)  ──fetch()�
   (multi-select) or add your own (name, coordinates, beach facing). Stored in settings storage.
 - `shared/spotlist.js`: the watch's spot list. The nearest spot first, then your own spots by
   distance (or in saved order without a GPS fix). Swipe left/right, use the up/down
-  buttons or tap the spot name to switch spots (on the first spot, swiping right leaves the app); the header shows e.g. `2/3`. Each spot's last forecast is cached on the watch.
+  buttons or tap the spot name to switch spots (a carousel: after the last spot comes the first; leave the app with the
+  back button); the header shows e.g. `2/3`. Each spot's last forecast is cached on the watch.
 - `shared/spots.js`: the built-in spot catalogue (generated, see below). Only the phone side loads it.
 - `shared/geo.js`: distance and nearest-spot lookup.
 - Offline: surf spots often have no reception and the phone stays on the beach. The phone
