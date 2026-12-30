@@ -75,6 +75,7 @@ countries; a new country also needs a name in `COUNTRY` in `setting/index.js`.
 node tools/spots/build.mjs --reverse   # check every spot, compute facing, write shared/spots.js
 node tools/spots/test.mjs              # catalogue and nearest-spot checks
 node tools/e2e-phone.mjs               # phone side end to end against live Open-Meteo
+node tools/side-start.mjs              # the phone service survives a settings change
 ```
 
 `tools/e2e-phone.mjs` runs the phone side (`app-side/service.js`) with a fetch that behaves

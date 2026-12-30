@@ -17,6 +17,11 @@ AppSideService(
       }
     },
 
+    // Must exist, even empty: saving a setting while the watch app is closed starts this service,
+    // and zml then calls it without checking. Without it the start crashed, which closed the
+    // settings page on an iPhone. The spot list is read fresh for every forecast request.
+    onSettingsChange() {},
+
     onRun() {},
 
     onDestroy() {},

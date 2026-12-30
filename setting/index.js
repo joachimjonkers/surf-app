@@ -5,8 +5,9 @@
 // Notes from testing in the simulator (2026-12-15):
 // - build() only re-runs when settingsStorage changes, so anything that must show on screen
 //   (draft form values, messages) is kept in storage, not in this.state.
-// - Select ignores its value unless it has a settingsKey, and on a real iPhone choosing an option
-//   closed the page (2026-12-30), so the spot picker uses buttons.
+// - Select ignores its value unless it has a settingsKey.
+// - Every setItem() starts the side service when the watch app is closed. If that start crashes,
+//   the iPhone app closes this page: see onSettingsChange in app-side/index.js.
 import { SPOTS } from "../shared/spots";
 import { SAVED_KEY, CUSTOM_KEY, parseList, validCustom } from "../shared/spotlist";
 import { VERSION } from "../shared/version";
@@ -112,8 +113,7 @@ AppSettingsPage({
       ),
     ];
 
-    // Spot picker in two steps: tap a country, then tap its spots to add them. Plain buttons, not
-    // Select: on a real iPhone, choosing a country in a Select closed the whole settings page.
+    // Spot picker in two steps: tap a country, then tap its spots to add them.
     const perCountry = {};
     for (const s of SPOTS) perCountry[s.country] = (perCountry[s.country] || 0) + 1;
     const countries = Object.keys(perCountry).sort((a, b) => (countryName(a) < countryName(b) ? -1 : 1));
